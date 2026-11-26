@@ -65,10 +65,17 @@ fork + Pull Request, если владелец не хочет давать writ
 - Require a pull request before merging: **on**
 - Require approvals: **1**
 - Dismiss stale approvals: **on**
-- Require status checks: **build**
+- Require status checks: `build (ubuntu-latest)` и `build (windows-latest)`
 - Require conversation resolution: **on**
 - Do not allow force pushes: **on**
 - Do not allow deletions: **on**
+
+> **Ограничение плана.** GitHub Free не даёт branch protection для приватных
+> репозиториев (ответ API: `Upgrade to GitHub Pro or make this repository
+> public`). Варианты: сделать репозиторий публичным, оформить GitHub Pro или
+> держать правило «PR + зелёный CI» на уровне договорённости. Пока защита не
+> включена, `main` обновляется только через PR — это правило команды, а не
+> настройка GitHub.
 
 Это не бюрократия: AI-агенты любят «улучшить» чужой файл. PR и CI ловят это
 раньше, чем оно попадёт в `main`.
