@@ -1,0 +1,43 @@
+name: Feature request
+description: Propose a visual feature or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve?
+      description: Describe the player experience, not only the implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - HUD
+        - Camera
+        - Atmosphere
+        - Post-processing
+        - World / particles
+        - Config / UI
+        - Compatibility
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: fairplay
+    attributes:
+      label: Fair play
+      options:
+        - label: This feature does not give a gameplay advantage by default.
+          required: true

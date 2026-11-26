@@ -1,0 +1,19 @@
+{
+	"key.category.aurora": "Aurora",
+	"key.aurora.open_config": "Открыть настройки Aurora",
+	"screen.aurora.title": "Aurora",
+	"screen.aurora.subtitle": "Клиентские визуальные эффекты",
+	"option.aurora.custom_crosshair": "Кастомный прицел",
+	"option.aurora.crosshair_style": "Стиль прицела",
+	"option.aurora.on": "ВКЛ",
+	"option.aurora.off": "ВЫКЛ",
+	"crosshair.aurora.cross": "Крест",
+	"crosshair.aurora.cross_dot": "Крест + точка",
+	"crosshair.aurora.dot": "Точка",
+	"feature.aurora.custom_crosshair": "Кастомный прицел",
+	"category.aurora.hud": "HUD",
+	"category.aurora.camera": "Камера",
+	"category.aurora.atmosphere": "Атмосфера",
+	"category.aurora.post_processing": "Пост-обработка",
+	"category.aurora.world": "Мир"
+}

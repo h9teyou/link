@@ -1,0 +1,19 @@
+{
+	"key.category.aurora": "Aurora",
+	"key.aurora.open_config": "Open Aurora settings",
+	"screen.aurora.title": "Aurora",
+	"screen.aurora.subtitle": "Client-side visual experience",
+	"option.aurora.custom_crosshair": "Custom crosshair",
+	"option.aurora.crosshair_style": "Crosshair style",
+	"option.aurora.on": "ON",
+	"option.aurora.off": "OFF",
+	"crosshair.aurora.cross": "Cross",
+	"crosshair.aurora.cross_dot": "Cross + dot",
+	"crosshair.aurora.dot": "Dot",
+	"feature.aurora.custom_crosshair": "Custom crosshair",
+	"category.aurora.hud": "HUD",
+	"category.aurora.camera": "Camera",
+	"category.aurora.atmosphere": "Atmosphere",
+	"category.aurora.post_processing": "Post-processing",
+	"category.aurora.world": "World"
+}

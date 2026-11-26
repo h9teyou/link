@@ -1,0 +1,54 @@
+name: Bug report
+description: Something is broken or looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please attach the latest log and, for rendering bugs, a screenshot or short video.
+  - type: input
+    id: version
+    attributes:
+      label: Aurora version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: mc
+    attributes:
+      label: Minecraft / Fabric / Java
+      placeholder: 1.21.8 / 0.20.1 / 21
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods
+      description: Sodium, Iris, ModMenu, YACL, shader pack, etc.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / crash report
+      description: Paste the relevant part or attach a file.

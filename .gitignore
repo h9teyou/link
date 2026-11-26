@@ -1,0 +1,48 @@
+# Gradle
+.gradle/
+build/
+out/
+classes/
+
+# Local toolchain (portable JDK/Git/EGM copies)
+.tools/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+bin/
+*.launch
+
+# Fabric / Minecraft runtime
+run/
+logs/
+crash-reports/
+saves/
+screenshots/
+resourcepacks/
+shaderpacks/
+
+# OS
+*.DS_Store
+Thumbs.db
+desktop.ini
+
+# Java
+hs_err_*.log
+replay_*.log
+*.hprof
+*.jfr
+
+# Local config and secrets
+.env
+.env.*
+!.env.example
+
+# Scratch drafts (EGM reviews, notes that are not ready to share)
+.dev/

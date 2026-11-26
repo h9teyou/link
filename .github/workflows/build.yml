@@ -1,0 +1,48 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+
+      - name: jdk 21 (toolchain)
+        uses: actions/setup-java@v5
+        with:
+          distribution: microsoft
+          java-version: '21'
+
+      - name: jdk 25 (gradle / loom)
+        uses: actions/setup-java@v5
+        with:
+          distribution: microsoft
+          java-version: '25'
+
+      - name: validate wrapper
+        uses: gradle/actions/wrapper-validation@v6
+
+      - name: build
+        shell: bash
+        run: ./gradlew build --no-daemon
+
+      - name: upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: aurora-${{ matrix.os }}
+          path: build/libs/
+          if-no-files-found: error
