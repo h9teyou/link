@@ -254,46 +254,52 @@ ss/
 - [x] Экран настроек на ванильных виджетах.
 - [x] RU/EN локализация.
 - [x] Vendored EGM + OpenCode V2 адаптация.
-- [ ] Первый зелёный `./gradlew build`.
-- [ ] Git-репозиторий + GitHub Actions.
-- [ ] Ручной smoke-тест в клиенте.
+- [x] Первый зелёный `./gradlew build`.
+- [x] Git-репозиторий + GitHub Actions.
+- [x] Ручной smoke-тест в клиенте.
 
 **Критерий готовности:** `./gradlew build` зелёный; мод запускается; прицел
 переключается; конфиг переживает перезапуск; CI собирает jar.
 
-### M1 — HUD и камера (первый релиз)
+### M1 — HUD и камера (первый релиз, 0.2.0)
 
-Пользователь выбрал именно эти два направления.
+Объём зафиксирован EGM-ревью (`docs/designs/0001-architecture.md` §2) и
+сознательно узкий: лучше пять работающих вещей, чем пятнадцать начатых.
 
 **HUD**
 
-- Редактор прицела: стиль, цвет, толщина, длина, зазор, обводка, прозрачность.
-- Динамический разброс прицела (движение, прыжок, атака, использование предмета).
-- Hit marker (попадание) с настройкой цвета/длительности.
-- Скрытие ванильных элементов: hotbar, health, hunger, armor, air, exp, bossbar.
-- Анимации hotbar: появление, смена слота, подсветка.
-- Минималистичный HUD-пресет.
-- HUD-редактор: drag & drop, сетка, сохранение позиций.
-- Профили HUD: Default / Minimal / Cinematic.
+- Прицел: стиль, цвет, масштаб, зазор, толщина, длина, обводка.
+- Hit marker: короткое затухание при попадании, цвет и длительность.
+- Скрытие ванильных элементов: hotbar, health, hunger, armor, air, XP-бар и
+  уровень, mount health, bossbar, held-item tooltip.
 
 **Камера**
 
-- Smooth camera (плавное сглаживание поворота, сила и скорость).
-- Отключение view bobbing.
-- Zoom по удержанию клавиши, с плавным входом/выходом и настраиваемым FOV.
-- Cinematic mode: отключение покачивания, плавные переходы, опционально letterbox.
-- FOV override и плавные переходы между состояниями.
-- Screen shake для событий (взрыв, удар) — выключено по умолчанию.
-- Third-person offset (совместимость с first-person mods — проверить).
+- Zoom по удержанию клавиши: плавный вход/выход, множитель FOV, кламп.
+- Отключение view bobbing (тряска от урона остаётся).
+
+**Настройки**
+
+- Один экран на YACL: категории HUD / Camera / Features, слайдеры, color picker,
+  сброс к дефолтам, live-preview. Fallback на ванильные виджеты, если YACL нет.
+
+**Отложено на 0.3+ (с причиной)**
+
+- HUD-редактор, якоря, профили — двигать в M1 нечего, прицел центрирован.
+- Динамический разброс прицела — нужен отдельный модель разброса.
+- Анимации hotbar — mixin в `Gui`, самый рискованный HUD-хук.
+- Smooth camera, cinematic, letterbox — конфликтуют с модами от первого лица.
+- Screen shake, third-person offset, FOV override.
 
 **Критерии приёмки M1**
 
 - Все эффекты включаются/выключаются без перезапуска.
-- Нет измеряемого падения FPS > 3% на Medium при 1080p.
+- Регрессия не более **+3 % frame time** на 1080p (1 % low, Spark).
 - Нет крашей с Sodium, Iris, ModMenu, YACL.
-- Конфиг переживает перезапуск и ручное редактирование.
+- Конфиг переживает перезапуск, ручное редактирование и порчу файла (создаётся
+  `.bak`).
 - RU/EN строки для всех новых настроек.
-- Ручной тест-матрикс пройден (см. §9).
+- Ручной тест-матрикс пройден (см. §9), включая F1, spectator и third person.
 
 ### M2 — Небо и атмосфера
 
@@ -334,7 +340,7 @@ ss/
 
 ### M5 — Полировка
 
-- YACL-экран с категориями, поиском и красотой.
+- Полировка YACL-экрана: поиск, пресеты, иконки, импорт/экспорт.
 - ModMenu integration.
 - Профили и пресеты, импорт/экспорт.
 - Accessibility: отключение мерцания, интенсивности, привязка к настройкам
@@ -355,43 +361,49 @@ ss/
 
 ## 7. Детальный план M1
 
-### 7.1. HUD
+Источник истины по объёму — `docs/designs/0001-architecture.md` §2 и §14.
+Ниже — рабочая последовательность, по одному PR на шаг.
 
-1. `HudManager` — реестр слоёв, установка/снятие замен.
-2. `CrosshairFeature` — расширить: стили, цвет, размеры, обводка, разброс.
-3. `HitMarkerFeature` — таймер, fade, цвет; рисовать после прицела.
-4. `HudVisibilityFeature` — скрытие ванильных слоёв через `HudElementRegistry`
-   (не mixin, где возможно).
-5. `HotbarAnimationFeature` — анимация появления/смены слота; проверить, можно ли
-   сделать через `HudElement` без mixin.
-6. `HudEditorScreen` — drag & drop, snap-to-grid, сохранение позиций.
-7. `HudProfile` — пресеты.
+### 7.1. Конфиг, схема 2
+
+1. Удалить `Camera.zoomEnabled`, `Camera.smoothCamera`,
+   `Camera.disableViewBobbing`.
+2. Добавить `Hud.hitMarkerColor`, `Hud.hitMarkerDurationMs`, группу
+   `hudVisibility` (9 булевых полей).
+3. `schemaVersion = 2` + миграция в `ConfigManager.migrate()`.
+4. `aurora.json.bak` перед перезаписью битого файла.
+5. `reloadIfChanged()` по mtime при открытии экрана настроек.
+6. Debounce сохранения (≤ 1 записи в 500 мс), flush при закрытии экрана.
 
 ### 7.2. Камера
 
-1. `CameraService` — хранит состояние (zoom, smooth, shake), тикает, сбрасывается.
-2. `GameRendererMixin` — FOV и bob; точные сигнатуры после `genSources`.
-3. `CameraMixin` — если нужно для smooth camera; иначе `MouseHandler`/`Entity`
-   turn-хуки.
-4. `ZoomFeature` — keybind, плавный lerp, FOV clamp, сохранение при выходе.
-5. `SmoothCameraFeature` — сглаживание yaw/pitch, настройка силы/скорости.
-6. `NoBobFeature` — отключение bob.
-7. `CinematicFeature` — набор настроек, letterbox (осторожно с HUD).
-8. `ScreenShakeFeature` — событие + затухание; выключено по умолчанию.
+1. `CameraService` — фактор FOV, цель, gate для bob, `reset()`.
+2. `GameRendererMixin` — `getFov` (RETURN, cancellable, require = 0) и
+   `bobView` (HEAD, cancellable, require = 0).
+3. `ZoomFeature` — удержание клавиши, экспоненциальный lerp по дельте кадра.
+4. `NoBobFeature` — только отмена `bobView`, `bobHurt` не трогаем.
+5. Keybind `key.aurora.zoom` — по умолчанию **не назначен**.
+6. Сброс на disconnect и respawn.
 
-### 7.3. Настройки
+### 7.3. HUD
 
-- Экран: категории HUD / Camera, слайдеры, цветовой picker (свой или YACL).
-- Keybinds: открыть настройки, zoom, cinematic toggle.
-- Сохранение при закрытии, live-preview.
-- Сброс к defaults.
+1. `HudVisibilityFeature` — `replaceElement` с guard'ом на 9 элементов.
+2. `HitMarkerFeature` — таймер, fade, цвет; `attachElementAfter(CROSSHAIR)`.
+3. Mixin `MultiPlayerGameMode#attack` (`require = 0`) — ставит таймер.
 
-### 7.4. Тесты M1
+### 7.4. Настройки
 
-- Unit: clamp, lerp, easing, config round-trip.
-- Manual: 10 сценариев (см. §9).
+1. YACL 3.8.2 (JiJ), три категории: HUD / Camera / Features.
+2. Слайдеры, color picker, reset-to-defaults, live-preview.
+3. ModMenu entrypoint (compile-only зависимость).
+4. Fallback-экран на ванильных виджетах, если YACL недоступен.
+
+### 7.5. Тесты M1
+
+- Unit: миграция схемы 1→2, clamp, `fovFactor` (lerp + границы), round-trip.
+- Manual: 10 сценариев (§9), включая F1, spectator, third person.
 - Compat: Sodium, Iris, Sodium+Iris, ModMenu, YACL.
-- Performance: Spark, 1080p, 1440p.
+- Performance: Spark, 1 % low, 1080p, до/после.
 
 ---
 
@@ -401,8 +413,8 @@ ss/
 | --- | --- |
 | **Sodium** | Не mixin внутрь Sodium. Использовать Fabric events и ванильные хуки. Тестировать каждый релиз. |
 | **Iris** | Определять активный шейдерпак. Наши пост-эффекты выключать/уступать. Не ломать sky/fog. |
-| **ModMenu** | `modmenu` badge + config factory; опциональная зависимость. |
-| **YACL** | Основной UI после M1; не тащить в рантайм, если не нужен. |
+| **ModMenu** | `modmenu` badge + config factory; compile-only зависимость, опционален в рантайме. |
+| **YACL** | Экран настроек с M1 (3.8.2, JiJ). Fallback на ванильные виджеты, если YACL нет. |
 | **ETF / EMF** | Не трогать entity render pipeline без необходимости. |
 | **First-person mods** | Не ломать hand/камеру; тестировать. |
 | **Zoom mods** | Не конфликтовать по keybind; предупреждать в описании. |
@@ -442,7 +454,8 @@ ss/
 - Spark: сравнить frame time с Aurora on/off.
 - 1080p / 1440p / 4K, интегрированная и дискретная GPU.
 - Проверять 1% low, не только средний FPS.
-- Любая фича с регрессией > 3% — либо в Low preset, либо в стол.
+- Бюджет M1: **+3 % frame time** на 1080p, 1 % low. Пресетов в M1 нет — любая
+  фича, вылезшая за бюджет, выключается по умолчанию или режется.
 
 ### 9.4. Визуальные регрессии
 
