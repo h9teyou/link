@@ -1,8 +1,11 @@
 {
-	"required": true,
+	"required": false,
 	"package": "dev.aurora.client.mixin",
 	"compatibilityLevel": "JAVA_21",
-	"client": [],
+	"client": [
+		"GameRendererMixin",
+		"MultiPlayerGameModeMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},

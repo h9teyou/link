@@ -18,14 +18,22 @@ public final class CrosshairFeature extends Feature {
 
 	private static final int OUTLINE_COLOR = 0xA0000000;
 
-	private final AuroraConfig.Hud settings;
+	private AuroraConfig.Hud settings;
 
-	public CrosshairFeature(AuroraConfig.Hud settings) {
+	public CrosshairFeature() {
 		super(ID, FeatureCategory.HUD, true);
-		this.settings = settings;
+	}
+
+	@Override
+	public void applyConfig(AuroraConfig config) {
+		this.settings = config.hud;
 	}
 
 	public void render(GuiGraphics graphics, int width, int height) {
+		if (settings == null) {
+			return;
+		}
+
 		int centerX = width / 2;
 		int centerY = height / 2;
 		float scale = settings.crosshairScale;

@@ -203,15 +203,19 @@ those fields are deleted in schema 2.
 
 - `id()`, `category()`, `defaultEnabled()`, `isEnabled()`;
 - `setEnabled(boolean)` — idempotent; calls `onEnable`/`onDisable` exactly once;
-- `onEnable()`, `onDisable()`, `tick(Minecraft)`, `renderTick(float partialTick)`.
+- `onEnable()`, `onDisable()`, `tick(Minecraft)`.
+
+Timers live in `tick` (20 Hz). Anything that must be smooth — zoom easing, hit
+marker fade — is computed at render time from the remaining time or the frame
+delta, so it does not stutter with the tick rate.
 
 `FeatureManager`:
 
 - `register(feature)` — rejects duplicate ids, seeds the default into
   `features`, applies the state;
 - `setEnabled(id, value)` — updates state, config, schedules a debounced save;
-- `tick(client)` / `renderTick(partialTick)` — iterate an array snapshot, so
-  registering during iteration is impossible;
+- `tick(client)` — iterates an array snapshot, so registering during iteration
+  is impossible;
 - `get(id, type)` — typed lookup for UI.
 
 **Error isolation.** `onEnable`, `onDisable`, `tick` and `renderTick` are wrapped

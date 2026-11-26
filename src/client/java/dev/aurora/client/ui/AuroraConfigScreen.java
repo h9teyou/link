@@ -2,7 +2,8 @@ package dev.aurora.client.ui;
 
 import dev.aurora.client.AuroraClient;
 import dev.aurora.client.config.AuroraConfig;
-import dev.aurora.client.hud.CrosshairFeature;
+import dev.aurora.client.feature.Feature;
+import dev.aurora.client.feature.FeatureManager;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -11,14 +12,18 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 
 /**
- * First-pass settings screen.
+ * Interim settings screen built from vanilla widgets.
  *
- * <p>It deliberately uses vanilla widgets only. YACL will replace the layout
- * once the feature set grows; the important part today is that every toggle is
- * wired to the same {@link dev.aurora.client.feature.FeatureManager} path that
- * a config file edit uses.</p>
+ * <p>It exists so every feature is reachable while the YACL screen is being
+ * written, and it stays as the fallback for a jar without YACL. The important
+ * part is that it goes through the same {@link FeatureManager} path a config
+ * file edit uses, so the two cannot disagree.</p>
  */
 public final class AuroraConfigScreen extends Screen {
+	private static final int ROW_WIDTH = 220;
+	private static final int ROW_HEIGHT = 20;
+	private static final int ROW_SPACING = 24;
+
 	private final Screen parent;
 	private final AuroraClient client = AuroraClient.get();
 
@@ -30,21 +35,28 @@ public final class AuroraConfigScreen extends Screen {
 	@Override
 	protected void init() {
 		int centerX = this.width / 2;
-		int top = this.height / 2 - 42;
+		int rowCount = this.client.features().all().size();
+		int top = this.height / 2 - (rowCount * ROW_SPACING + 2 * ROW_SPACING) / 2;
 
-		this.addRenderableWidget(Button.builder(crosshairLabel(), button -> {
-			boolean enabled = !this.client.features().isEnabled(CrosshairFeature.ID);
-			this.client.features().setEnabled(CrosshairFeature.ID, enabled);
-			button.setMessage(crosshairLabel());
-		}).bounds(centerX - 110, top, 220, 20).build());
+		int row = 0;
+		for (Feature feature : this.client.features().all()) {
+			String id = feature.id();
+			this.addRenderableWidget(Button.builder(featureLabel(feature), button -> {
+				FeatureManager features = this.client.features();
+				features.setEnabled(id, !features.isEnabled(id));
+				button.setMessage(featureLabel(feature));
+			}).bounds(centerX - ROW_WIDTH / 2, top + row * ROW_SPACING, ROW_WIDTH, ROW_HEIGHT).build());
+			row++;
+		}
 
 		this.addRenderableWidget(Button.builder(styleLabel(), button -> {
 			cycleCrosshairStyle();
 			button.setMessage(styleLabel());
-		}).bounds(centerX - 110, top + 26, 220, 20).build());
+		}).bounds(centerX - ROW_WIDTH / 2, top + row * ROW_SPACING, ROW_WIDTH, ROW_HEIGHT).build());
 
+		row++;
 		this.addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> this.onClose())
-			.bounds(centerX - 110, top + 64, 220, 20)
+			.bounds(centerX - ROW_WIDTH / 2, top + row * ROW_SPACING, ROW_WIDTH, ROW_HEIGHT)
 			.build());
 	}
 
@@ -58,7 +70,7 @@ public final class AuroraConfigScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		this.client.configManager().save();
+		this.client.configManager().flush();
 
 		if (this.minecraft != null) {
 			this.minecraft.setScreen(this.parent);
@@ -70,9 +82,9 @@ public final class AuroraConfigScreen extends Screen {
 		return false;
 	}
 
-	private Component crosshairLabel() {
-		boolean enabled = this.client.features().isEnabled(CrosshairFeature.ID);
-		return Component.translatable("option.aurora.custom_crosshair")
+	private Component featureLabel(Feature feature) {
+		boolean enabled = this.client.features().isEnabled(feature.id());
+		return Component.translatable(feature.displayNameKey())
 			.append(": ")
 			.append(Component.translatable(enabled ? "option.aurora.on" : "option.aurora.off"));
 	}
@@ -89,6 +101,6 @@ public final class AuroraConfigScreen extends Screen {
 		AuroraConfig config = this.client.configManager().config();
 		AuroraConfig.CrosshairStyle[] values = AuroraConfig.CrosshairStyle.values();
 		config.hud.crosshairStyle = values[(config.hud.crosshairStyle.ordinal() + 1) % values.length];
-		this.client.configManager().save();
+		this.client.configManager().saveDebounced();
 	}
 }

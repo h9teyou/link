@@ -1,5 +1,6 @@
 package dev.aurora.client.feature;
 
+import dev.aurora.client.config.AuroraConfig;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -54,6 +55,14 @@ public abstract class Feature {
 
 	public String displayNameKey() {
 		return "feature.aurora." + id;
+	}
+
+	/**
+	 * Re-binds the feature to the current config tree. Called on registration and
+	 * after a reload, because a reload replaces the whole {@link AuroraConfig}
+	 * instance.
+	 */
+	public void applyConfig(AuroraConfig config) {
 	}
 
 	protected void onEnable() {
