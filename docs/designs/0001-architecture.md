@@ -1,69 +1,106 @@
 # Aurora — Architecture and M1 Design
 
-- **Status:** Draft for review
+- **Status:** Approved for M1 (revision 2)
 - **Date:** 2026-11-26
 - **Owners:** Aurora contributors
 - **Target:** Minecraft Java Edition 1.21.8, Fabric, client only
-- **Related:** `docs/PROJECT_PLAN.md`, `AGENTS.md`
+- **Related:** `docs/PROJECT_PLAN.md`, `docs/designs/0002-camera-spike.md`, `AGENTS.md`
+- **Revision 2:** rewritten after an EGM review by four independent reviewers. The
+  review record and the resolution of every blocker are in §15.
 
 ---
 
 ## 1. Context
 
 Aurora is a client-side Fabric mod that improves the visual experience of
-Minecraft 1.21.8 without changing gameplay. The first release focuses on two
-areas chosen by the project owner: **HUD** and **camera**. Atmosphere and
-post-processing are planned for later milestones but must not be designed out.
+Minecraft 1.21.8 without changing gameplay. M1 ships the two areas the owner
+asked for: **HUD** and **camera**.
 
 The project is developed by two people, each with an AI coding agent. The
 architecture must therefore be easy to explain, easy to review, and easy to
 split into independent work packages.
 
-## 2. Goals
+## 2. M1 release scope
 
-1. A stable foundation that can host HUD, camera, atmosphere, and post-processing
-   features without rewrites.
-2. A single config file with validation, migration, and atomic writes.
-3. Features that can be enabled and disabled at runtime without restarting.
-4. No measurable performance regression on the default preset.
-5. Compatibility with Sodium, Iris, ModMenu, and YACL.
-6. Clear ownership boundaries so two developers can work in parallel.
-7. A design workflow (EGM) that catches missing assumptions before code.
+This table is the contract. `docs/PROJECT_PLAN.md` §6 M1 must match it.
 
-## 3. Non-goals
+**Ships in 0.2.0:**
+
+| Feature id | What the player gets |
+| --- | --- |
+| `custom_crosshair` | Nine shapes, colour, scale, gap, thickness, length, outline |
+| `hit_marker` | Short fade-out mark on a successful attack |
+| `hud_visibility` | Hide hotbar, health, hunger, armour, air, XP bar and level, mount health, boss bar, held-item tooltip |
+| `zoom` | Hold-to-zoom with a smooth FOV change |
+| `no_bob` | View bobbing off, damage shake kept |
+| `hurt_cam` | Damage shake scaled from 0 % to 100 % of vanilla |
+
+Plus one custom settings menu — a dark navy glass panel with animated tabs,
+a sliding selection pill, sliders, a colour picker and reset-to-defaults — with
+RU/EN strings. It replaces the vanilla-widget screen and does not use YACL.
+
+**Deferred, with the reason:**
+
+| Deferred | Reason |
+| --- | --- |
+| HUD editor, anchors, positions, profiles | Nothing in M1 is movable except the crosshair, which is centred by definition. There is no element to drag. |
+| Dynamic crosshair spread | Needs per-tick gameplay state and a spread model; independent of the rest. |
+| Hotbar animations | Requires a mixin into `Gui`, the riskiest HUD surface, for a cosmetic win. |
+| Smooth camera | Needs a mouse-turn mixin; collides with first-person mods. Own spike after 0.2.0. |
+| Cinematic mode, letterbox | Depends on smooth camera. |
+| Screen shake | Depends on a gameplay event bus we do not have. |
+| Third-person offset | Camera-transform work; needs the same spike as smooth camera. |
+| FOV override | Vanilla `options.fov()` already covers it. |
+
+## 3. Goals
+
+Each goal is an acceptance test, not an aspiration.
+
+1. `./gradlew build` is green and CI passes on Ubuntu and Windows.
+2. Every feature in §2 toggles at runtime, without a restart, and the toggle
+   survives a restart.
+3. A corrupted or missing config never prevents startup and never loses the
+   user's last valid file.
+4. Default preset adds at most **+3 % frame time** at 1920×1080 on the dev
+   machine, measured with Spark (1 % low, not average FPS).
+5. The manual matrix passes on vanilla, Sodium, Iris, and Sodium + Iris.
+6. Every M1 feature has a reviewed design note before code lands.
+
+## 4. Non-goals
 
 - Server-side content: blocks, items, entities, recipes, packets.
 - Gameplay advantages: X-Ray, freecam through walls, auto-aim, reach changes.
-- A custom shader pack ecosystem in M1.
+- Shaders, post-processing, sky and weather (M2/M3).
 - A full HUD replacement that breaks resource packs or accessibility.
-- NeoForge support in M1.
-- Supporting Minecraft versions other than 1.21.8 in M1.
+- NeoForge support, or Minecraft versions other than 1.21.8.
 
-## 4. Constraints
+## 5. Constraints
 
 - Java 21 source/target. Gradle and Loom 1.19 run on JDK 25.
 - Official Mojang mappings; Fabric API 0.136.1+1.21.8.
 - Client-only entrypoint; `environment: "client"`.
-- No `@Overwrite`; narrow client mixins only.
+- No `@Overwrite`. Every mixin is `@Inject` or `@ModifyReturnValue`.
 - The config file is user-editable JSON; it must never prevent startup.
 - The default preset must be safe on a mid-range GPU at 1080p.
 
-## 5. System overview
+## 6. System overview
 
 ```
 AuroraClient (composition root)
- ├─ ConfigManager ── AuroraConfig (JSON, validation, migration)
- ├─ FeatureManager ── Feature[] (state, lifecycle, tick)
- ├─ HudManager ────── HudElementRegistry (replace/attach)
- ├─ CameraService ─── FOV / bob / zoom / shake state (M1)
- ├─ UiManager ─────── settings screen, HUD editor (M1)
- └─ Compat ────────── Sodium / Iris / ModMenu detection
+ ├─ ConfigManager ── AuroraConfig (JSON, validation, migration, backup)
+ ├─ FeatureManager ── Feature[] (state, lifecycle, tick, error isolation)
+ ├─ HudManager ────── HudElementRegistry (replace / attach)
+ ├─ CameraService ─── FOV factor, bob gate, damage-tilt factor (M1)
+ └─ AuroraMenuScreen (custom menu, no YACL)
 ```
+
+There is no `UiManager` and no `Compat` class. `AuroraClient` opens screens; the
+compatibility rules in §9 are code constraints, not a runtime service.
 
 Dependency direction:
 
 ```
-ui, hud, camera, atmosphere, post
+ui, hud, camera, mixin
         ↓
      feature
         ↓
@@ -71,31 +108,34 @@ ui, hud, camera, atmosphere, post
 ```
 
 `config` has no Minecraft render dependencies. `feature` has no knowledge of
-concrete effects. `AuroraClient` wires everything.
+concrete effects. `AuroraClient` wires everything. `AuroraClient.get()` is the
+single permitted static accessor and mixins may use it; they must no-op when it
+returns `null`.
 
-## 6. Components
+## 7. Components
 
-### 6.1 Bootstrap
+### 7.1 Bootstrap
 
 `AuroraClient implements ClientModInitializer`:
 
 1. Load config.
-2. Register features.
-3. Install HUD layers.
-4. Register keybinds.
-5. Register client tick callback.
-6. Log a single startup line with feature count and config path.
+2. Construct `CameraService`.
+3. Register features.
+4. Install HUD layers.
+5. Register keybinds.
+6. Register the client tick callback.
+7. Log one startup line: feature count and config path.
 
-Failure policy: if config load fails, use defaults and continue. If a feature
-registration fails, log and continue with the remaining features.
+If a single feature fails to register, log it and continue with the rest. If the
+config fails to load, use defaults and continue.
 
-### 6.2 Config
+### 7.2 Config
 
-`AuroraConfig` is a Gson-serialized tree:
+One file, `config/aurora.json`, owned by `ConfigManager`.
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "hud": {
     "crosshairStyle": "CROSS",
     "crosshairColor": -1,
@@ -103,270 +143,397 @@ registration fails, log and continue with the remaining features.
     "crosshairGap": 2,
     "crosshairThickness": 1,
     "crosshairLength": 4,
-    "crosshairOutline": true
+    "crosshairOutline": true,
+    "hitMarkerColor": -1,
+    "hitMarkerDurationMs": 300
   },
   "camera": {
-    "smoothCamera": false,
-    "disableViewBobbing": false,
-    "zoomEnabled": true,
     "zoomFovMultiplier": 0.25
   },
+  "hudVisibility": {
+    "hotbar": true,
+    "health": true,
+    "hunger": true,
+    "armor": true,
+    "air": true,
+    "experience": true,
+    "mountHealth": true,
+    "bossBar": true,
+    "heldItemTooltip": true
+  },
   "features": {
-    "custom_crosshair": true
+    "custom_crosshair": true,
+    "hit_marker": true,
+    "hud_visibility": false,
+    "zoom": true,
+    "no_bob": false
   }
 }
 ```
 
-`ConfigManager`:
+**Single source of truth for on/off.** The `features` map is the only place a
+feature's enabled state lives. `hud.*`, `camera.*` and `hudVisibility.*` hold
+parameters only. Revision 1 contradicted this by keeping
+`camera.zoomEnabled`, `camera.smoothCamera` and `camera.disableViewBobbing`;
+those fields are deleted in schema 2.
 
-- resolves `FabricLoader.getInstance().getConfigDir().resolve("aurora.json")`;
-- writes to `aurora.json.tmp`, then atomic-moves;
-- validates and clamps on load;
-- migrates `schemaVersion`;
-- on parse failure: logs, resets to defaults, rewrites the file.
+**Schema 2 migration.** `ConfigManager.migrate()` runs before validation:
 
-The `features` map is the source of truth for on/off state. A feature absent from
-the map gets its default and is written on the next save.
+- `schemaVersion < 2`: if `camera.disableViewBobbing == false` and
+  `features["no_bob"]` is absent, seed `features["no_bob"] = false`.
+- if `camera.zoomEnabled == false` and `features["zoom"]` is absent, seed
+  `features["zoom"] = false`.
+- drop `camera.zoomEnabled`, `camera.smoothCamera`, `camera.disableViewBobbing`
+  (Gson ignores unknown fields, so this is a no-op on disk after the first save).
+- `schemaVersion = 2`.
 
-### 6.3 Feature registry
+**Write policy.**
 
-`Feature` is an abstract class with:
+- Saves are debounced: at most one write per 500 ms, flushed on screen close and
+  on game shutdown.
+- Before overwriting a file that failed to parse, the original is copied to
+  `aurora.json.bak`. The user is told in the log; no data is silently destroyed.
+- When the settings screen opens, `ConfigManager.reloadIfChanged()` compares the
+  file's modification time with the last load. If the file changed on disk, it
+  is re-read, validated and applied before the screen renders. Edits made outside
+  the game therefore win over in-memory state.
+- Values are clamped in `validate()` on every load, not on every save.
+
+### 7.3 Feature registry
+
+`Feature` (abstract):
 
 - `id()`, `category()`, `defaultEnabled()`, `isEnabled()`;
-- `setEnabled(boolean)` — idempotent, calls `onEnable`/`onDisable` exactly once;
+- `setEnabled(boolean)` — idempotent; calls `onEnable`/`onDisable` exactly once;
 - `onEnable()`, `onDisable()`, `tick(Minecraft)`.
+
+Timers live in `tick` (20 Hz). Anything that must be smooth — zoom easing, hit
+marker fade — is computed at render time from the remaining time or the frame
+delta, so it does not stutter with the tick rate.
 
 `FeatureManager`:
 
-- `register(feature)` — rejects duplicate ids; applies config state;
-- `setEnabled(id, value)` — updates state, config, saves;
-- `tick(client)` — ticks only enabled features;
-- `get(id, type)` — typed lookup for HUD/UI.
+- `register(feature)` — rejects duplicate ids, seeds the default into
+  `features`, applies the state;
+- `setEnabled(id, value)` — updates state, config, schedules a debounced save;
+- `tick(client)` — iterates an array snapshot, so registering during iteration
+  is impossible;
+- `get(id, type)` — typed lookup for UI.
 
-Rules:
+**Error isolation.** `onEnable`, `onDisable`, `tick` and `renderTick` are wrapped
+in `try/catch` at the manager boundary. On the first failure: log once with the
+feature id, call `setEnabled(id, false)`, remember the id in a `failed` set, and
+never call that feature again in this session. `onDisable` runs inside
+`finally`-style handling so a throwing feature cannot leave the camera modified.
 
-- `onDisable` must fully undo the feature's effect.
-- Features must not read the config file directly; they receive their settings
-  object or the config at construction.
-- Features must not own global state that outlives the world; reset on unload.
+**Config propagation.** Features hold a reference to their validated config
+sub-object (`AuroraConfig.Hud`, `AuroraConfig.Camera`). `ConfigManager.reload()`
+replaces those objects and calls `FeatureManager.applyConfig()`, which re-binds
+each feature. UI edits mutate the live object and are clamped by the UI control
+itself; `validate()` remains the final gate on load.
 
-### 6.4 HUD
+### 7.4 HUD
 
-`HudManager` uses Fabric's `HudElementRegistry`:
+`HudManager` is a one-shot installer, not a runtime registry:
 
-- `replaceElement(VanillaHudElements.CROSSHAIR, original -> replacement)`.
-- The replacement checks `CrosshairFeature.isEnabled()`. If disabled, it delegates
-  to `original.render(...)`, preserving the vanilla hidden-HUD condition.
-- Future HUD elements use `attachElementBefore/After` where possible.
+- `replaceElement(VanillaHudElements.CROSSHAIR, original -> replacement)` — the
+  replacement draws the Aurora crosshair when `custom_crosshair` is on and calls
+  `original.render(...)` otherwise;
+- `attachElementAfter(VanillaHudElements.CROSSHAIR, id, hitMarker)` — the hit
+  marker draws after the crosshair;
+- `replaceElement(id, original -> guarded)` for every element in
+  `hudVisibility` — the guard skips `original.render(...)` when the player hid
+  that element.
 
-Why not a mixin: the Fabric API already exposes a stable registry and preserves
-vanilla render conditions. Fewer mixins means fewer conflicts with HUD mods.
+**Render conditions are preserved by the registry, not by us.** Fabric wraps the
+vanilla call site (`Gui#renderCrosshair`, `Gui#renderHotbar`, …) with a
+`@WrapOperation`, so the vanilla guards that decide *whether* the call happens —
+hidden HUD (F1), spectator, third person, `options.hideGui` — run before our
+element is reached. Verified in
+`fabric-rendering-v1-12.6.0` → `InGameHudMixin`. We must not re-implement those
+guards, and we must not call `renderCrosshair` ourselves.
 
-`CrosshairFeature` renders with `GuiGraphics.fill`. It uses GUI-scaled dimensions
-from `Window#getGuiScaledWidth/Height`. No allocations per frame.
+Addressable elements confirmed in `VanillaHudElements`:
+`HOTBAR`, `HEALTH_BAR`, `FOOD_BAR`, `ARMOR_BAR`, `AIR_BAR`, `INFO_BAR`,
+`EXPERIENCE_LEVEL`, `MOUNT_HEALTH`, `BOSS_BAR`, `HELD_ITEM_TOOLTIP`,
+`STATUS_EFFECTS`, `CHAT`, `PLAYER_LIST`, `SUBTITLES`, `SCOREBOARD`, `TITLE_AND_SUBTITLE`,
+`OVERLAY_MESSAGE`. M1 exposes only the nine rows listed in §7.2.
 
-### 6.5 Camera (M1)
+`CrosshairFeature` draws with `GuiGraphics.fill` only, at GUI-scaled dimensions,
+with no allocation per frame.
 
-`CameraService` owns:
+`HitMarkerFeature` keeps an `int remainingMs` and a colour; it is set by a
+`MultiPlayerGameMode#attack` injector (`require = 0`) and fades with
+`renderTick`. No event bus, no allocation.
 
-- current zoom factor and target;
-- smooth-camera yaw/pitch offsets;
-- shake amplitude and decay;
-- saved FOV/bob state for restore.
+### 7.5 Camera
 
-Integration points (to be confirmed with `genSources` before coding):
+`CameraService` is the only writer of camera state. Constructed in
+`AuroraClient`, reachable from mixins through `AuroraClient.get().cameraService()`.
 
-- `GameRenderer#getFov(...)` for zoom and FOV override;
-- `GameRenderer#bobView(...)` or the camera setup path for view bobbing;
-- mouse turn path for smooth camera;
-- world unload/respawn events for reset.
+```java
+void  tick(Minecraft client);   // client thread, samples key state only
+float fovFactor();              // render thread, pure, eased, no allocation
+boolean noBobActive();
+void  reset();                  // onDisable, world unload, respawn
+```
 
-Every mixin is `@Inject` with `cancellable = true`, a comment naming the target
-and the fallback, and a feature check. No `@Overwrite`.
+**FOV is multiplied, never saved.** Vanilla recomputes FOV every frame from
+`options.fov()` plus sprint, potion, underwater and `fovEffectScale` modifiers.
+`CameraService` therefore never stores a base FOV and never restores an absolute
+value: the injector multiplies the value vanilla already computed. "Restore"
+means the factor returns to exactly `1.0`. This is what prevents FOV drift and
+stuck zoom.
 
-### 6.6 Atmosphere and post-processing (M2/M3, not M1)
+Confirmed 1.21.8 signatures (see `0002-camera-spike.md`):
 
-Design constraints now, implementation later:
+- `GameRenderer#getFov(Camera, float, boolean) → float`
+- `GameRenderer#bobView(PoseStack, float) → void`
 
-- Sky/fog effects live in `atmosphere/`, not scattered across mixins.
-- Post effects are data-driven: `assets/aurora/post_effect/*.json` plus
-  `assets/aurora/shaders/post/*.vsh|.fsh`.
-- A spike must confirm the 1.21.8 API for applying a post effect from code
-  before the design commits to a class name.
-- If Iris has an active shader pack, Aurora post effects are disabled or yielded.
-- Every post effect has an off switch and a quality preset.
+```java
+// GameRendererMixin — FOV
+@Inject(method = "getFov", at = @At("RETURN"), cancellable = true, require = 0)
+private void aurora$zoomFov(Camera camera, float partialTick, boolean useFovSetting,
+                            CallbackInfoReturnable<Float> cir) {
+    float factor = AuroraClient.get().cameraService().fovFactor();
+    if (factor == 1.0F) {
+        return;
+    }
+    cir.setReturnValue(Math.max(1.0F, cir.getReturnValueF() * factor));
+}
+```
 
-### 6.7 UI
+```java
+// GameRendererMixin — view bobbing
+@Inject(method = "bobView", at = @At("HEAD"), cancellable = true, require = 0)
+private void aurora$noBob(PoseStack poseStack, float partialTick, CallbackInfo ci) {
+    if (AuroraClient.get().cameraService().noBobActive()) {
+        ci.cancel();
+    }
+}
+```
 
-M1 uses a vanilla-widget settings screen:
+`bobHurt` is deliberately untouched: removing damage feedback is a gameplay
+change, not a visual one.
 
-- feature toggles;
-- crosshair style cycle;
-- later: sliders, color picker, HUD editor.
+**Zoom.** Hold-to-zoom. `tick` reads `KeyMapping.isDown()` and sets the target
+factor; `fovFactor()` eases towards it with a frame-rate-independent exponential
+(`factor += (target - factor) * (1 - exp(-dt / 0.05))`), so 95 % is reached in
+about 150 ms at any frame rate. The factor is clamped to `[0.05, 1.0]` and the
+resulting FOV never drops below `1.0°`.
 
-YACL replaces the layout in M2/M3 once the feature count justifies it. The
-config and feature APIs stay the same; only the screen changes.
+**Keybinds.** `key.aurora.zoom` defaults to **unbound**: `C` is used by
+OptiFine and Zoomify, `Z` by several zoom mods. The settings screen shows the
+binding row and a button that opens the vanilla controls screen. `key.aurora.open_config`
+keeps `Right Shift`. Both live in `key.category.aurora`.
 
-### 6.8 Compatibility
+**Reset.** `reset()` is called from `onDisable`, from
+`ClientPlayConnectionEvents.DISCONNECT`, and on respawn. After a reset the factor
+is exactly `1.0` and the crosshair, FOV and bob are vanilla.
 
-- **Sodium:** do not mixin into Sodium classes. Use Fabric events and vanilla
+### 7.6 UI
+
+M1 uses a **custom menu**, `AuroraMenuScreen`, drawn on a plain `Screen` with
+`GuiGraphics`. YACL was evaluated and rejected: the requested design (animated
+tab rail, sliding pill, custom sliders and colour picker) is not expressible
+through YACL's widget set, and YACL would add a dependency plus a second visual
+language.
+
+The style is strict minimalism: flat near-black surfaces, one blue accent,
+hairline borders, 2–4 px radii, no glows and no glass. The menu also refuses the
+vanilla furniture — IBM Plex Sans ships as a resource-pack font (`MenuFont`,
+resolved through a `FontAccessor` on `Font#getFontSet`) instead of the pixel
+font, and every control is drawn from primitives instead of vanilla widgets.
+The panel is compact (560×384 max) so the world stays visible around it.
+
+The menu is split into `MenuTheme` (palette, radii, metrics, timings),
+`MenuFont` (typeface and fallback), `Draw` (rounded rectangles, outlined
+surfaces, gradients, text tracking), `MenuIcon` (procedural tab glyphs),
+`MenuWidget` and its row subclasses, `ChipToggle`, `ColorPickerPopup`, `Logo`
+and `AuroraMenuScreen` (layout and input). Everything except the font atlas is
+built from `fill` and `fillGradient`; there are no shaders and no per-frame
+allocations. State is written into the live `AuroraConfig` and saved through the
+debounced writer, so the menu and the file share one path.
+
+Tabs: Crosshair, HUD, Camera, About. The selection pill animates with a
+critically damped spring; tab icons scale on press. Layout is recomputed every
+frame from `Window#getGuiScaledWidth/Height`, so resizing and GUI scale 1–4 work.
+`isPauseScreen()` is `true`: vanilla behaviour, so the world pauses instead of
+letting mobs hit a player who cannot move. `Escape` closes the colour picker
+first, then the menu.
+
+ModMenu integration (optional entrypoint, config button) is deferred to 0.3; the
+menu is reachable from the `Right Shift` keybind.
+
+### 7.7 Compatibility rules
+
+- **Sodium:** never mixin into Sodium classes; use Fabric events and vanilla
   hooks. Test every release.
-- **Iris:** detect an active shader pack; yield post effects. Do not assume
-  vanilla render targets.
-- **ModMenu:** optional `modmenu` entrypoint and badge.
-- **YACL:** optional dependency for the settings UI.
-- **First-person mods:** do not touch hand rendering in M1; test camera changes.
-- **Zoom mods:** avoid default keybind collisions; document the key.
+- **Iris:** M1 has no post effects, so nothing to yield yet. Do not assume vanilla
+  render targets in M2/M3.
+- **First-person mods:** M1 does not touch hand rendering or the mouse turn.
+- **Zoom mods:** zoom is unbound by default precisely to avoid a silent collision.
 
-## 7. Data flow
+## 8. Data flow
 
 ```
-user edit config file ─┐
-                       ├─> ConfigManager.load() ─> AuroraConfig ─> FeatureManager
-settings screen ───────┘                                      │
-                                                              ├─> Feature.onEnable/onDisable
-                                                              └─> Feature.tick()
-HUD frame ─> HudElementRegistry ─> replacement ─> CrosshairFeature.render()
-Camera frame ─> GameRenderer mixin ─> CameraService ─> FOV/bob/zoom
+user edits config file ─┐
+                        ├─> ConfigManager.reloadIfChanged() ─> validate ─> AuroraConfig
+settings screen (custom menu) ─┘                                        │
+                                                                 ├─> FeatureManager.applyConfig()
+                                                                 ├─> Feature.onEnable/onDisable
+                                                                 └─> Feature.tick()/renderTick()
+HUD frame ─> HudElementRegistry ─> guarded element ─> CrosshairFeature / HitMarker / visibility
+Camera frame ─> GameRendererMixin ─> CameraService.fovFactor() / noBobActive()
 ```
 
-## 8. Failure modes
+## 9. Failure modes
 
 | Failure | Detection | Response |
 | --- | --- | --- |
 | Config missing | `Files.exists` | Write defaults, continue |
-| Config malformed | Gson exception | Log, defaults, rewrite |
-| Config out of range | validation | Clamp, save on next write |
-| Feature throws on tick | try/catch at manager boundary | Disable feature, log once |
-| Mixin target missing | Mixin apply error | Crash is unacceptable; test on target version, keep mixins minimal |
-| Sodium/Iris conflict | user report / test | Disable offending effect, add compat check |
-| World unload with zoom active | event | Reset service state |
-| Window resize | render callback | Recompute GUI dimensions, no cached framebuffer size |
+| Config malformed | Gson exception | Copy to `.bak`, log, defaults, rewrite |
+| Config out of range | `validate()` | Clamp, keep playing |
+| Config edited while running | mtime check on screen open | Reload before the screen renders |
+| Feature throws | `try/catch` in `FeatureManager` | Disable once, log once, keep the game running |
+| Feature throws while disabling | `finally` around camera reset | Camera state is force-restored |
+| Mixin target missing | `require = 0` on the injector | Injector does nothing, vanilla behaviour stays; logged once at debug level |
+| Mixin class fails to apply | `"required": false` in the mixin config | Loader logs a warning instead of aborting startup |
+| Sodium/Iris conflict | manual matrix | Disable the offending effect, document it |
+| World unload with zoom active | disconnect event | `CameraService.reset()` |
+| Window resize | every frame | GUI dimensions are read per frame, never cached |
 
-## 9. Performance
+Mixin failures cannot be caught at runtime — they happen at class load, before
+feature code exists. The honest model is: optional injectors (`require = 0`),
+non-required mixin config, a pinned `minecraft: "~1.21.8"` dependency, and a
+manual matrix on the target version. §8 of revision 1 claimed otherwise.
 
-- HUD: ≤ 0.3 ms CPU, no allocations.
-- Camera: ≤ 0.2 ms CPU.
-- Post FX: ≤ 2 ms GPU on Medium at 1080p.
-- Total default preset: ≤ +10% frame time.
-- Quality presets: Low / Medium / High / Ultra.
-- Measure with Spark before and after each render feature.
+## 10. Performance
 
-## 10. Security and privacy
+One budget, one metric:
 
-- No network code in M1.
-- No telemetry.
-- No personal data in config.
+- **M1 gate:** ≤ **+3 %** frame time at 1920×1080, default preset, measured as
+  1 % low with Spark over a 60-second reproducible path.
+- Component budgets: HUD ≤ 0.3 ms CPU, camera ≤ 0.2 ms CPU, both allocation-free.
+- There is no post-processing and no atmosphere in M1, so there is no preset
+  system and no +10 % ceiling; +10 % was an M3 number and is removed from M1.
+
+## 11. Security and privacy
+
+- No network code, no telemetry, no personal data in the config.
 - No secrets in the repository.
-- The mod does not read chat, files, or system information beyond the config.
+- The mod reads only its own config file.
 
-## 11. Alternatives considered
+## 12. Alternatives considered
 
 | Alternative | Why rejected |
 | --- | --- |
-| NeoForge | Slower client-render iteration; smaller overlap with Sodium/Iris; user chose Fabric |
-| Architectury multi-loader | Doubles render integration work; defer until 1.0 |
-| Yarn mappings | Official Mojang mappings are used by the current 1.21.8 template |
-| Mixin for crosshair | Fabric HUD registry is stable and preserves vanilla conditions |
-| YACL from day one | Extra dependency before the feature set justifies it |
-| Custom shader loader | Vanilla post-effect pipeline is data-driven and sufficient for M3 |
+| NeoForge | Slower client-render iteration; user chose Fabric |
+| Architectury multi-loader | Doubles render work; defer until 1.0 |
+| Mixin for the crosshair | Fabric HUD registry is stable and preserves vanilla conditions |
+| Absolute FOV save/restore | Breaks sprint/potion/underwater FOV and other zoom mods; multiplier composes |
+| Cancelling `getFov` and recomputing | Forces us to reimplement vanilla FOV logic |
+| Writing `options.bobView` for no-bob | Persists in `options.txt` and leaks after disable — hidden global state |
+| A `Compat` manager in M1 | One future caller; per-effect checks are simpler |
+| A `UiManager` in M1 | Two call sites; `AuroraClient` already owns them |
+| Hand-rolled sliders and colour picker | Reconsidered: the custom menu is the requested design, so the widgets are ours; YACL is rejected in §7.6 |
+| HUD editor in M1 | Nothing movable yet; it is a feature without a user story |
 
-## 12. Test plan
+## 13. Test plan
 
 Automated:
 
-- `./gradlew build`.
-- Unit tests for config round-trip, migration, clamping, feature transitions.
-- CI on Ubuntu and Windows with JDK 25 + toolchain 21.
+- `./gradlew build`, CI on Ubuntu and Windows.
+- Unit tests: config round-trip, schema 1 → 2 migration, clamping, feature
+  transitions, `fovFactor` easing and clamping.
 
-Manual:
+Manual matrix (`docs/PROJECT_PLAN.md` §9), plus:
 
-- Matrix in `docs/PROJECT_PLAN.md` §9.
-- Vanilla, Sodium, Iris, Sodium + Iris.
-- GUI scale 1/2/3, 1080p/1440p/4K.
-- Config corruption, missing file, manual edit.
-- World unload, respawn, dimension change, window resize.
+- F1 hidden HUD, spectator, third person — the crosshair and hit marker must
+  respect all three.
+- Zoom: hold, release, respawn, dimension change, world exit.
+- Config: missing file, corrupted file (`.bak` created), manual edit while the
+  game runs, schema 1 file upgraded.
 
-Performance:
+Performance: Spark, 1 % low, default preset, before/after.
 
-- Spark profile with Aurora on/off.
-- 1% low frame time, not only average FPS.
+## 14. Implementation plan
 
-## 13. Detailed Implementation Plan
+### Step 1 — M0 foundation (done)
 
-### Step 1 — Green build (M0)
+Build, config, feature registry, crosshair, settings screen, localization, EGM,
+CI. Acceptance: green build, green CI, client boots.
 
-1. `gradle.properties`: pin Minecraft 1.21.8, Loader 0.20.1, Fabric API 0.136.1,
-   Loom 1.19-SNAPSHOT, Gradle 9.8.2.
-2. `build.gradle`: `net.fabricmc.fabric-loom-remap`, split source sets, official
-   Mojang mappings, Java 21 toolchain.
-3. `fabric.mod.json`: client environment, client entrypoint, client mixin config.
-4. `Aurora`, `AuroraClient`, `AuroraConfig`, `ConfigManager`, `Feature`,
-   `FeatureManager`, `CrosshairFeature`, `HudManager`, `AuroraConfigScreen`.
-5. `assets/aurora/lang/en_us.json`, `ru_ru.json`, icon.
-6. Run `./gradlew build`; fix compile errors against 1.21.8 mappings.
+### Step 2 — Config schema 2 (done in the M1 branch)
 
-Acceptance: jar produced; no warnings that indicate wrong API.
+Delete the duplicate camera booleans, add `hitMarker*`, `hudVisibility`, bump
+`schemaVersion`, implement the migration, add `.bak` and `reloadIfChanged()`,
+add the debounced save.
 
-### Step 2 — Client smoke test
+Acceptance: a schema 1 file upgrades in place; a corrupted file produces a
+`.bak`; an external edit is picked up when the screen opens; unit tests cover all
+three.
 
-1. `./gradlew runClient`.
-2. Verify the custom crosshair appears in a world.
-3. Toggle it in the settings screen.
-4. Restart and verify persistence.
-5. Corrupt `config/aurora.json` and verify fallback.
+### Step 3 — Camera: zoom and no-bob
 
-Acceptance: all five pass; log has one Aurora startup line and no stack traces.
+`CameraService`, `ZoomFeature`, `NoBobFeature`, `GameRendererMixin`, keybinds
+(zoom unbound by default), reset hooks.
 
-### Step 3 — Git and CI
+Acceptance: 95 % of the zoom target within 150 ms; FOV equals the pre-zoom value
+within 0.01° after release; factor exactly `1.0` after respawn and world exit;
+vanilla bob untouched when the feature is off.
 
-1. `git init`, initial commit.
-2. `gh repo create aurora --private --source=. --remote=origin --push`.
-3. Add `.github/workflows/build.yml` with JDK 21 + 25, wrapper validation,
-   `./gradlew build`, artifact upload.
-4. Protect `main`; add collaborator.
+### Step 4 — HUD: visibility and hit marker
 
-Acceptance: CI green on `main`; friend can clone and build.
+`HudVisibilityFeature` with nine rows, `HitMarkerFeature`, the
+`MultiPlayerGameMode#attack` injector, the guarded `replaceElement` wrapper.
 
-### Step 4 — Camera spike
+Acceptance: each row hides exactly its element; F1 and spectator still hide
+everything; the hit marker appears on a hit, never on a miss, and fades in the
+configured time.
 
-1. `./gradlew genSources`.
-2. Locate `GameRenderer` FOV and bob methods; record exact signatures in
-   `docs/designs/0001-architecture.md` or a new ADR.
-3. Write a throwaway `@Inject` that logs FOV; verify it fires.
-4. Remove the log; implement `CameraService` + `ZoomFeature` + `NoBobFeature`.
-5. Add keybinds and config fields.
-6. Test with Sodium and Iris.
+### Step 5 — Settings screen
 
-Acceptance: zoom is smooth, restores on release/unload, no FOV drift, no conflict
-with Sodium/Iris.
+Custom `AuroraMenuScreen`: dark navy gradient, animated tab rail with a sliding
+glass pill, sliders, colour picker, reset-to-defaults, RU/EN strings. No YACL.
+The old vanilla-widget screen is deleted.
 
-### Step 5 — HUD editor
-
-1. Define `HudAnchor` (top-left, top-center, ..., bottom-right) and offsets.
-2. Add `hud.positions` to config.
-3. Implement drag & drop in `HudEditorScreen` with snap-to-grid.
-4. Persist positions; apply in `HudManager`.
-5. Test at GUI scale 1/2/3.
-
-Acceptance: positions survive restart and resolution changes; no overlap with
-vanilla elements by default.
+Acceptance: every config field is reachable from the UI; changes apply without a
+restart; reset restores the defaults in §7.2.
 
 ### Step 6 — M1 polish
 
-1. Add translations for every new string.
-2. Add `CHANGELOG.md` entries.
-3. Run the full manual matrix.
-4. Spark profile; move expensive effects to a lower preset if needed.
-5. Tag `v0.2.0`.
+Translations for every new string, `CHANGELOG.md`, full manual matrix, Spark
+measurement, tag `v0.2.0`.
 
-Acceptance: M1 criteria in `docs/PROJECT_PLAN.md` met.
+Acceptance: §3 goals all pass.
 
-## 14. Open questions
+## 15. EGM review record
 
-1. Should smooth camera be a toggle or a slider (strength/speed)?
-2. Is zoom allowed on competitive servers by default, or off by default?
-3. Do we need a HUD editor in M1, or is a config-only layout enough?
-4. Which YACL version/API for 1.21.8 is stable enough to adopt?
-5. Do we publish on Modrinth/CurseForge, and under which license?
-6. Do we support 1.21.9/1.21.10 after 1.0, or stay on 1.21.8?
+Four reviewers (design, implementation readiness, zoom-out, comprehension) read
+revision 1 with fresh context on 2026-11-26. Every blocker and major finding is
+resolved below.
+
+| Finding | Resolution |
+| --- | --- |
+| M1 scope contradicted `PROJECT_PLAN.md` (4 reviewers) | §2 is now the single scope table; `PROJECT_PLAN.md` §6/§7 were rewritten to match. |
+| Two sources of truth for on/off | §7.2: `features` only; camera booleans deleted, schema 2 migration. |
+| Absolute FOV save/restore would drift | §7.5: multiplier on the vanilla return value; factor returns to `1.0`. |
+| Fail-soft table promised the impossible | §9: `require = 0`, `"required": false`, pinned version, honest wording. |
+| No per-frame camera path | §7.5: `fovFactor()` eases with frame delta; `tick` only samples input. |
+| No HUD element abstraction for the editor | Editor deferred (§2); M1 uses registry replacement only. |
+| HUD API asserted without verification | §7.4: element list and guard behaviour verified in the Fabric API source. |
+| Config overwritten with no backup | §7.2: `.bak` before rewrite, mtime reload, debounced saves. |
+| Settings UI had no live-apply path | §7.3: features hold validated config objects; `applyConfig()` on reload. |
+| Performance gates contradicted each other | §10: one metric, +3 % at 1080p, 1 % low. |
+| `UiManager` / `Compat` were speculative | Removed from §6; rules moved to §7.7. |
+| Zoom default undecided, fair-play note missing | §7.5: feature on, keybind unbound, documented; AGENTS rule 2 satisfied by FOV-only zoom. |
+| Crosshair might ignore F1/spectator | §7.4: guards are at the vanilla call site and preserved by the registry. |
+| YACL hand-rolling sliders | Superseded: §7.6 adopts a custom menu; YACL is not a dependency. |
+
+## 16. Open questions
+
+1. Do we publish on Modrinth/CurseForge, and under which license? (MIT is
+   provisional.)
+2. Do we support 1.21.9/1.21.10 after 1.0, or stay on 1.21.8?
+3. Which ModMenu version do we pin when the optional ModMenu entrypoint lands?

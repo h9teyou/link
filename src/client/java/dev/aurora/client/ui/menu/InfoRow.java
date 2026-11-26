@@ -1,0 +1,25 @@
+package dev.aurora.client.ui.menu;
+
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+
+/** Read-only label/value pair used on the About tab. */
+public final class InfoRow extends MenuWidget {
+	private final String label;
+	private final String value;
+
+	public InfoRow(String labelKey, String value) {
+		this.label = Component.translatable(labelKey).getString();
+		this.value = value;
+	}
+
+	@Override
+	public void render(GuiGraphics graphics, int mouseX, int mouseY, float deltaSeconds) {
+		Font font = MenuFont.regular();
+		String shownLabel = Draw.trim(font, label, width - 130);
+		int textY = Draw.textY(font, y, height);
+		graphics.drawString(font, shownLabel, x + 10, textY, MenuTheme.MUTED, false);
+		graphics.drawString(font, value, x + width - 10 - font.width(value), textY, MenuTheme.TEXT_SOFT, false);
+	}
+}
