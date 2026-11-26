@@ -18,7 +18,8 @@
 | --- | --- | --- |
 | `net.minecraft.client.renderer.GameRenderer` | `private float getFov(Camera camera, float partialTick, boolean useFovSetting)` | Single funnel for the render FOV. Called by `renderLevel`. |
 | `net.minecraft.client.renderer.GameRenderer` | `private void bobView(PoseStack poseStack, float partialTick)` | View bobbing only. Hurt shake is a separate `bobHurt`. |
-| `net.minecraft.client.renderer.GameRenderer` | `private void bobHurt(PoseStack poseStack, float partialTick)` | Not touched in M1. |
+| `net.minecraft.client.renderer.GameRenderer` | `private void bobHurt(PoseStack poseStack, float partialTick)` | Damage shake. Read-only hook for `hurt_cam`: scale the value from `Options#damageTiltStrength().get()`. |
+| `net.minecraft.client.Options` | `public OptionInstance<Double> damageTiltStrength()` | Vanilla damage-tilt strength; the hook multiplies its `get()` result, never writes it. |
 | `net.minecraft.client.MouseHandler` | `private void turnPlayer(double sensitivityScale)` | Vanilla smooth-camera path; uses `SmoothDouble` fields. |
 | `net.minecraft.client.Options` | `public OptionInstance<Boolean> bobView()` | Vanilla setting; the user can already turn bobbing off. |
 | `net.minecraft.client.Options` | `public OptionInstance<Integer> fov()` | Base FOV, do not mutate. |
@@ -33,14 +34,19 @@
    allocation, and it composes with vanilla FOV effects instead of replacing them.
    Do not touch `Options#fov()`.
 2. **No-bob** — `@Inject(method = "bobView", at = @At("HEAD"), cancellable = true)`
-   and cancel when the feature is on. `bobHurt` stays intact so damage feedback is
+   and cancel when the feature is on. `bobHurt` is untouched, so damage feedback is
    not lost.
-3. **Smooth camera** — start by toggling the vanilla `Options#smoothCamera`
+3. **Hurt cam** — `@ModifyExpressionValue` on the `OptionInstance#get()` call inside
+   `bobHurt`, multiplying the value by `CameraService#damageTiltFactor()`. This keeps
+   the player's own damage-tilt setting intact and never writes `options.txt`;
+   `1.0` leaves vanilla behaviour byte-for-byte, `0.0` removes the shake.
+4. **Smooth camera** — start by toggling the vanilla `Options#smoothCamera`
    instance. A custom strength slider is only justified if players ask for it;
    writing our own `turnPlayer` smoothing duplicates a shipped feature.
-4. **Restore** — zoom factor lives in `CameraService`, is reset on key release, on
-   world unload, and on feature disable. Nothing writes into vanilla options except
-   the documented smooth-camera toggle, and that value is restored on disable.
+5. **Restore** — zoom factor and damage-tilt factor live in `CameraService`, are reset
+   on key release, on world unload, and on feature disable. Nothing writes into vanilla
+   options except the documented smooth-camera toggle, and that value is restored on
+   disable.
 
 ## Open risk
 

@@ -146,6 +146,7 @@ root.
 
 ## Current status
 
-M0 foundation: build is green (`gradlew build`), config, feature registry,
-custom crosshair, settings screen, localization, EGM. Next: GitHub remote + CI,
-then M1 (HUD and camera). See `docs/PROJECT_PLAN.md`.
+M0 foundation and M1 (0.2.0) are implemented: custom menu, nine crosshair
+shapes, hit marker, HUD visibility, zoom, no-bob, hurt cam. Build and CI are
+green. Next: manual matrix, tag `v0.2.0`, then M2 (atmosphere). See
+`docs/PROJECT_PLAN.md`.

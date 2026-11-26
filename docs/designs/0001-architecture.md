@@ -28,14 +28,16 @@ This table is the contract. `docs/PROJECT_PLAN.md` §6 M1 must match it.
 
 | Feature id | What the player gets |
 | --- | --- |
-| `custom_crosshair` | Style, colour, scale, gap, thickness, length, outline |
+| `custom_crosshair` | Nine shapes, colour, scale, gap, thickness, length, outline |
 | `hit_marker` | Short fade-out mark on a successful attack |
 | `hud_visibility` | Hide hotbar, health, hunger, armour, air, XP bar and level, mount health, boss bar, held-item tooltip |
 | `zoom` | Hold-to-zoom with a smooth FOV change |
 | `no_bob` | View bobbing off, damage shake kept |
+| `hurt_cam` | Damage shake scaled from 0 % to 100 % of vanilla |
 
-Plus one settings screen (YACL) with every option above, reset-to-defaults, and
-RU/EN strings.
+Plus one custom settings menu — a dark navy glass panel with animated tabs,
+a sliding selection pill, sliders, a colour picker and reset-to-defaults — with
+RU/EN strings. It replaces the vanilla-widget screen and does not use YACL.
 
 **Deferred, with the reason:**
 
@@ -88,8 +90,8 @@ AuroraClient (composition root)
  ├─ ConfigManager ── AuroraConfig (JSON, validation, migration, backup)
  ├─ FeatureManager ── Feature[] (state, lifecycle, tick, error isolation)
  ├─ HudManager ────── HudElementRegistry (replace / attach)
- ├─ CameraService ─── FOV factor, bob gate (M1)
- └─ AuroraConfigScreen (YACL) / AuroraFallbackScreen (no YACL)
+ ├─ CameraService ─── FOV factor, bob gate, damage-tilt factor (M1)
+ └─ AuroraMenuScreen (custom menu, no YACL)
 ```
 
 There is no `UiManager` and no `Compat` class. `AuroraClient` opens screens; the
@@ -331,16 +333,37 @@ is exactly `1.0` and the crosshair, FOV and bob are vanilla.
 
 ### 7.6 UI
 
-M1 uses **YACL 3.8.2** (`3.8.2+1.21.6-fabric` covers 1.21.6–1.21.8), jar-in-jar'd
-so the player does not install it separately. Categories map to
-`FeatureCategory`; sliders and the colour picker come from YACL.
+M1 uses a **custom menu**, `AuroraMenuScreen`, drawn on a plain `Screen` with
+`GuiGraphics`. YACL was evaluated and rejected: the requested design (animated
+tab rail, sliding pill, custom sliders and colour picker) is not expressible
+through YACL's widget set, and YACL would add a dependency plus a second visual
+language.
 
-If YACL is missing at runtime (for example a hand-built jar), Aurora falls back to
-`AuroraFallbackScreen`, the vanilla-widget screen that already exists. The config
-and feature APIs do not change.
+The style is strict minimalism: flat near-black surfaces, one blue accent,
+hairline borders, 2–4 px radii, no glows and no glass. The menu also refuses the
+vanilla furniture — IBM Plex Sans ships as a resource-pack font (`MenuFont`,
+resolved through a `FontAccessor` on `Font#getFontSet`) instead of the pixel
+font, and every control is drawn from primitives instead of vanilla widgets.
+The panel is compact (560×384 max) so the world stays visible around it.
 
-ModMenu integration (optional entrypoint, config button) is a compile-only
-dependency and lands with the YACL screen.
+The menu is split into `MenuTheme` (palette, radii, metrics, timings),
+`MenuFont` (typeface and fallback), `Draw` (rounded rectangles, outlined
+surfaces, gradients, text tracking), `MenuIcon` (procedural tab glyphs),
+`MenuWidget` and its row subclasses, `ChipToggle`, `ColorPickerPopup`, `Logo`
+and `AuroraMenuScreen` (layout and input). Everything except the font atlas is
+built from `fill` and `fillGradient`; there are no shaders and no per-frame
+allocations. State is written into the live `AuroraConfig` and saved through the
+debounced writer, so the menu and the file share one path.
+
+Tabs: Crosshair, HUD, Camera, About. The selection pill animates with a
+critically damped spring; tab icons scale on press. Layout is recomputed every
+frame from `Window#getGuiScaledWidth/Height`, so resizing and GUI scale 1–4 work.
+`isPauseScreen()` is `true`: vanilla behaviour, so the world pauses instead of
+letting mobs hit a player who cannot move. `Escape` closes the colour picker
+first, then the menu.
+
+ModMenu integration (optional entrypoint, config button) is deferred to 0.3; the
+menu is reachable from the `Right Shift` keybind.
 
 ### 7.7 Compatibility rules
 
@@ -356,7 +379,7 @@ dependency and lands with the YACL screen.
 ```
 user edits config file ─┐
                         ├─> ConfigManager.reloadIfChanged() ─> validate ─> AuroraConfig
-settings screen (YACL) ─┘                                        │
+settings screen (custom menu) ─┘                                        │
                                                                  ├─> FeatureManager.applyConfig()
                                                                  ├─> Feature.onEnable/onDisable
                                                                  └─> Feature.tick()/renderTick()
@@ -413,7 +436,7 @@ One budget, one metric:
 | Writing `options.bobView` for no-bob | Persists in `options.txt` and leaks after disable — hidden global state |
 | A `Compat` manager in M1 | One future caller; per-effect checks are simpler |
 | A `UiManager` in M1 | Two call sites; `AuroraClient` already owns them |
-| Hand-rolled sliders and colour picker | YACL ships both, plus categories and search |
+| Hand-rolled sliders and colour picker | Reconsidered: the custom menu is the requested design, so the widgets are ours; YACL is rejected in §7.6 |
 | HUD editor in M1 | Nothing movable yet; it is a feature without a user story |
 
 ## 13. Test plan
@@ -471,9 +494,9 @@ configured time.
 
 ### Step 5 — Settings screen
 
-YACL screen with three categories (HUD, Camera, Features), sliders, colour
-pickers, reset-to-defaults, live preview, RU/EN strings. ModMenu entrypoint.
-Fallback screen if YACL is absent.
+Custom `AuroraMenuScreen`: dark navy gradient, animated tab rail with a sliding
+glass pill, sliders, colour picker, reset-to-defaults, RU/EN strings. No YACL.
+The old vanilla-widget screen is deleted.
 
 Acceptance: every config field is reachable from the UI; changes apply without a
 restart; reset restores the defaults in §7.2.
@@ -506,11 +529,11 @@ resolved below.
 | `UiManager` / `Compat` were speculative | Removed from §6; rules moved to §7.7. |
 | Zoom default undecided, fair-play note missing | §7.5: feature on, keybind unbound, documented; AGENTS rule 2 satisfied by FOV-only zoom. |
 | Crosshair might ignore F1/spectator | §7.4: guards are at the vanilla call site and preserved by the registry. |
-| YACL hand-rolling sliders | §7.6: YACL adopted in M1, JiJ'd, with a fallback screen. |
+| YACL hand-rolling sliders | Superseded: §7.6 adopts a custom menu; YACL is not a dependency. |
 
 ## 16. Open questions
 
 1. Do we publish on Modrinth/CurseForge, and under which license? (MIT is
    provisional.)
 2. Do we support 1.21.9/1.21.10 after 1.0, or stay on 1.21.8?
-3. Which ModMenu version do we pin once the YACL screen lands?
+3. Which ModMenu version do we pin when the optional ModMenu entrypoint lands?
