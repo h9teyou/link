@@ -146,6 +146,6 @@ root.
 
 ## Current status
 
-M0 foundation: build, config, feature registry, custom crosshair, settings
-screen, localization, EGM. Next: first green build, Git/GitHub, then M1 (HUD and
-camera). See `docs/PROJECT_PLAN.md`.
+M0 foundation: build is green (`gradlew build`), config, feature registry,
+custom crosshair, settings screen, localization, EGM. Next: GitHub remote + CI,
+then M1 (HUD and camera). See `docs/PROJECT_PLAN.md`.

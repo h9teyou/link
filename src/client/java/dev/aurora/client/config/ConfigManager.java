@@ -11,6 +11,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.LinkedHashMap;
 
 /**
  * Owns the Aurora config file.
@@ -103,7 +104,7 @@ public final class ConfigManager {
 			config.camera = new AuroraConfig.Camera();
 		}
 		if (config.features == null) {
-			config.features = new java.util.LinkedHashMap<>();
+			config.features = new LinkedHashMap<>();
 		}
 
 		config.hud.crosshairScale = clamp(config.hud.crosshairScale, 0.5F, 3.0F);

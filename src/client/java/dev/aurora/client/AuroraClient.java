@@ -60,7 +60,7 @@ public final class AuroraClient implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(this::onEndClientTick);
 
-		Aurora.LOGGER.info("Aurora {} ready ({} feature(s), config at {})",
+		Aurora.LOGGER.info("{} ready ({} feature(s), config at {})",
 			Aurora.MOD_NAME,
 			featureManager.all().size(),
 			configManager.path()

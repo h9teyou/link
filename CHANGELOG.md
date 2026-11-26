@@ -18,11 +18,15 @@
 
 ### Changed
 
-- Ничего.
+- Сборка: JDK 21 для toolchain подхватывается автоматически (foojay resolver),
+  Gradle/Loom работают на JDK 25.
 
 ### Fixed
 
-- Ничего.
+- API 1.21.8: `DeltaTracker` вместо `RenderTickCounter`, `addRenderableWidget`
+  вместо `addDrawableChild`.
+- `assets/aurora/icon.png` добавлен в ресурсы — мод больше не ссылается на
+  отсутствующий файл.
 
 ## [0.1.0] — 2026-11-26
 
