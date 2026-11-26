@@ -3,6 +3,7 @@ package dev.aurora.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.aurora.Aurora;
 import dev.aurora.client.camera.CameraService;
+import dev.aurora.client.camera.HurtCamFeature;
 import dev.aurora.client.camera.NoBobFeature;
 import dev.aurora.client.camera.ZoomFeature;
 import dev.aurora.client.config.ConfigManager;
@@ -11,7 +12,7 @@ import dev.aurora.client.hud.CrosshairFeature;
 import dev.aurora.client.hud.HitMarkerFeature;
 import dev.aurora.client.hud.HudManager;
 import dev.aurora.client.hud.HudVisibilityFeature;
-import dev.aurora.client.ui.AuroraConfigScreen;
+import dev.aurora.client.ui.menu.AuroraMenuScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -83,6 +84,7 @@ public final class AuroraClient implements ClientModInitializer {
 		ZoomFeature zoom = new ZoomFeature(cameraService);
 		featureManager.register(zoom);
 		featureManager.register(new NoBobFeature(cameraService));
+		featureManager.register(new HurtCamFeature(cameraService));
 
 		HudManager.install(this);
 
@@ -119,7 +121,7 @@ public final class AuroraClient implements ClientModInitializer {
 				featureManager.applyConfig();
 			}
 
-			client.setScreen(new AuroraConfigScreen(client.screen));
+			client.setScreen(new AuroraMenuScreen(client.screen));
 		}
 
 		configManager.tick();

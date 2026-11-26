@@ -43,6 +43,11 @@ public final class AuroraConfig {
 		 * field of view is a quarter of the current one.
 		 */
 		public double zoomFovMultiplier = 0.25D;
+		/**
+		 * Multiplier applied to vanilla's damage tilt. 1.0 keeps vanilla,
+		 * 0.0 removes the hurt camera shake entirely.
+		 */
+		public double damageTiltMultiplier = 1.0D;
 	}
 
 	/** {@code true} means the vanilla element is drawn. */
@@ -61,6 +66,12 @@ public final class AuroraConfig {
 	public enum CrosshairStyle {
 		CROSS,
 		CROSS_DOT,
-		DOT
+		DOT,
+		CIRCLE,
+		SQUARE,
+		DIAMOND,
+		TRIANGLE,
+		ARROW,
+		STAR
 	}
 }

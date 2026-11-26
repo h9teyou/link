@@ -146,6 +146,17 @@ public final class ConfigManager {
 		}
 	}
 
+	/**
+	 * Replaces the whole tree with defaults and writes it. Feature defaults are
+	 * re-seeded by {@code FeatureManager#resetToDefaults()}, which must run after
+	 * this method.
+	 */
+	public synchronized void resetToDefaults() {
+		config = new AuroraConfig();
+		validate();
+		save();
+	}
+
 	private long modifiedTime() {
 		try {
 			return Files.getLastModifiedTime(path).toMillis();
@@ -222,6 +233,7 @@ public final class ConfigManager {
 		config.hud.crosshairLength = clamp(config.hud.crosshairLength, 1, 16);
 		config.hud.hitMarkerDurationMs = clamp(config.hud.hitMarkerDurationMs, 50, 2000);
 		config.camera.zoomFovMultiplier = clamp(config.camera.zoomFovMultiplier, 0.05D, 1.0D);
+		config.camera.damageTiltMultiplier = clamp(config.camera.damageTiltMultiplier, 0.0D, 1.0D);
 
 		if (config.hud.crosshairStyle == null) {
 			config.hud.crosshairStyle = AuroraConfig.CrosshairStyle.CROSS;

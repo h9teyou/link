@@ -1,6 +1,7 @@
 package dev.aurora.client.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.aurora.client.AuroraClient;
 import dev.aurora.client.camera.CameraService;
 import net.minecraft.client.Camera;
@@ -52,5 +53,25 @@ public abstract class GameRendererMixin {
 		if (service != null && service.noBobActive()) {
 			callback.cancel();
 		}
+	}
+
+	/**
+	 * Target: the damage-tilt strength read inside {@code bobHurt}.
+	 * Reason: scaling the value vanilla already read keeps the player's own
+	 * setting intact and avoids writing {@code options.txt}.
+	 * Fallback: without this injector the damage tilt stays vanilla.
+	 */
+	@ModifyExpressionValue(method = "bobHurt",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/OptionInstance;get()Ljava/lang/Object;"),
+		require = 0)
+	private Object aurora$scaleDamageTilt(Object original) {
+		CameraService service = AuroraClient.cameraServiceOrNull();
+
+		if (service == null || !(original instanceof Double value)) {
+			return original;
+		}
+
+		float factor = service.damageTiltFactor();
+		return factor >= 1.0F ? original : value * factor;
 	}
 }

@@ -27,6 +27,10 @@ public final class HudVisibilityFeature extends Feature {
 	}
 
 	public boolean isVisible(HudRow row) {
-		return settings == null || row.isVisible(settings);
+		if (!isEnabled() || settings == null) {
+			return true;
+		}
+
+		return row.isVisible(settings);
 	}
 }

@@ -1,0 +1,187 @@
+package dev.aurora.client.ui.menu;
+
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+
+/**
+ * Small drawing toolkit for the Aurora menu.
+ *
+ * <p>Everything is built from {@code fill} and {@code fillGradient} spans, so a
+ * frame allocates nothing and needs no textures or shaders. Rounded corners are
+ * computed from a circle per row; the cost is one fill per row of the corner
+ * radius, which is negligible for the handful of surfaces we draw.</p>
+ */
+public final class Draw {
+	private Draw() {
+	}
+
+	public static int argb(int alpha, int red, int green, int blue) {
+		return (alpha << 24) | (red << 16) | (green << 8) | blue;
+	}
+
+	public static int alpha(int color, int alpha) {
+		return (alpha << 24) | (color & 0x00FFFFFF);
+	}
+
+	public static int mix(int from, int to, float t) {
+		float clamped = Math.max(0.0F, Math.min(1.0F, t));
+		int a = (int) (((from >>> 24) & 0xFF) + (((to >>> 24) & 0xFF) - ((from >>> 24) & 0xFF)) * clamped);
+		int r = (int) (((from >>> 16) & 0xFF) + (((to >>> 16) & 0xFF) - ((from >>> 16) & 0xFF)) * clamped);
+		int g = (int) (((from >>> 8) & 0xFF) + (((to >>> 8) & 0xFF) - ((from >>> 8) & 0xFF)) * clamped);
+		int b = (int) ((from & 0xFF) + ((to & 0xFF) - (from & 0xFF)) * clamped);
+		return (a << 24) | (r << 16) | (g << 8) | b;
+	}
+
+	/** Top edge that centres one line of {@code font} in a box of {@code height}. */
+	public static int textY(Font font, int y, int height) {
+		return y + Math.max(0, (height - font.lineHeight) / 2);
+	}
+
+	/** Horizontal distance a corner row is pushed in from the edge. */
+	private static int cornerInset(int radius, int row) {
+		double dy = radius - row - 0.5D;
+		double span = Math.max(0.0D, (double) radius * radius - dy * dy);
+		return radius - (int) Math.round(Math.sqrt(span));
+	}
+
+	public static void roundedRect(GuiGraphics graphics, int x, int y, int width, int height, int radius, int color) {
+		if (width <= 0 || height <= 0) {
+			return;
+		}
+
+		int r = Math.min(radius, Math.min(width / 2, height / 2));
+
+		if (r <= 0) {
+			graphics.fill(x, y, x + width, y + height, color);
+			return;
+		}
+
+		graphics.fill(x + r, y, x + width - r, y + height, color);
+
+		for (int row = 0; row < r; row++) {
+			int inset = cornerInset(r, row);
+			graphics.fill(x + inset, y + row, x + width - inset, y + row + 1, color);
+			int bottom = y + height - row - 1;
+			graphics.fill(x + inset, bottom, x + width - inset, bottom + 1, color);
+		}
+	}
+
+	/** Filled surface with a 1 px border, the base shape of every control. */
+	public static void outlined(GuiGraphics graphics, int x, int y, int width, int height, int radius,
+			int fill, int border) {
+		roundedRect(graphics, x, y, width, height, radius, border);
+		roundedRect(graphics, x + 1, y + 1, width - 2, height - 2, Math.max(0, radius - 1), fill);
+	}
+
+	public static void roundedGradient(GuiGraphics graphics, int x, int y, int width, int height, int radius,
+			int top, int bottom) {
+		if (width <= 0 || height <= 0) {
+			return;
+		}
+
+		int r = Math.min(radius, Math.min(width / 2, height / 2));
+
+		if (r <= 0) {
+			graphics.fillGradient(x, y, x + width, y + height, top, bottom);
+			return;
+		}
+
+		float span = Math.max(1.0F, height - 1.0F);
+
+		for (int row = 0; row < r; row++) {
+			int inset = cornerInset(r, row);
+			graphics.fill(x + inset, y + row, x + width - inset, y + row + 1, mix(top, bottom, row / span));
+			int bottomRow = height - row - 1;
+			graphics.fill(x + inset, y + bottomRow, x + width - inset, y + bottomRow + 1,
+				mix(top, bottom, bottomRow / span));
+		}
+
+		graphics.fillGradient(x, y + r, x + width, y + height - r, mix(top, bottom, r / span),
+			mix(top, bottom, (height - r) / span));
+	}
+
+	public static void circle(GuiGraphics graphics, int centerX, int centerY, int radius, int color) {
+		for (int dy = -radius; dy <= radius; dy++) {
+			int half = (int) Math.sqrt((double) radius * radius - (double) dy * dy);
+			graphics.fill(centerX - half, centerY + dy, centerX + half + 1, centerY + dy + 1, color);
+		}
+	}
+
+	public static void ring(GuiGraphics graphics, int centerX, int centerY, int radius, int thickness, int color) {
+		int inner = Math.max(0, radius - thickness);
+
+		for (int dy = -radius; dy <= radius; dy++) {
+			int outerHalf = (int) Math.sqrt((double) radius * radius - (double) dy * dy);
+
+			if (Math.abs(dy) >= inner) {
+				graphics.fill(centerX - outerHalf, centerY + dy, centerX + outerHalf + 1, centerY + dy + 1, color);
+			} else {
+				int innerHalf = (int) Math.sqrt((double) inner * inner - (double) dy * dy);
+				graphics.fill(centerX - outerHalf, centerY + dy, centerX - innerHalf, centerY + dy + 1, color);
+				graphics.fill(centerX + innerHalf + 1, centerY + dy, centerX + outerHalf + 1, centerY + dy + 1, color);
+			}
+		}
+	}
+
+	/**
+	 * Draws a bar rotated around its centre. The matrix stack is the only way to
+	 * get a diagonal line out of axis-aligned fills, and it is cheap.
+	 */
+	public static void rotatedBar(GuiGraphics graphics, float centerX, float centerY, float length, float thickness,
+			float degrees, int color) {
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(centerX, centerY);
+		graphics.pose().rotate((float) Math.toRadians(degrees));
+		graphics.fill((int) -length / 2, (int) -thickness / 2, (int) Math.ceil(length / 2.0F),
+			(int) Math.ceil(thickness / 2.0F), color);
+		graphics.pose().popMatrix();
+	}
+
+	/**
+	 * Splits a label into single-glyph strings once, so tracked text can be drawn
+	 * every frame without allocating a string per character.
+	 */
+	public static String[] glyphs(String text) {
+		String[] out = new String[text.length()];
+
+		for (int index = 0; index < out.length; index++) {
+			out[index] = String.valueOf(text.charAt(index));
+		}
+
+		return out;
+	}
+
+	/** Uppercase text with manual tracking, for headings and tab labels. */
+	public static void spacedString(GuiGraphics graphics, Font font, String[] glyphs, int x, int y, int color,
+			int spacing, boolean shadow) {
+		int cursor = x;
+
+		for (String glyph : glyphs) {
+			graphics.drawString(font, glyph, cursor, y, color, shadow);
+			cursor += font.width(glyph) + spacing;
+		}
+	}
+
+	public static int spacedWidth(Font font, String[] glyphs, int spacing) {
+		if (glyphs.length == 0) {
+			return 0;
+		}
+
+		int width = 0;
+
+		for (String glyph : glyphs) {
+			width += font.width(glyph) + spacing;
+		}
+
+		return width - spacing;
+	}
+
+	/** Draws the string trimmed to {@code maxWidth}, with an ellipsis when cut. */
+	public static String trim(Font font, String text, int maxWidth) {
+		if (font.width(text) <= maxWidth) {
+			return text;
+		}
+
+		return font.plainSubstrByWidth(text, Math.max(0, maxWidth - font.width("..."))) + "...";
+	}
+}

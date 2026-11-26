@@ -23,6 +23,7 @@ public final class CameraService {
 	private float factor = 1.0F;
 	private float target = 1.0F;
 	private boolean noBob;
+	private float damageTiltFactor = 1.0F;
 	private long lastFrameNanos;
 
 	/** Sets the zoom destination; {@code 1.0} means "no zoom". */
@@ -68,6 +69,15 @@ public final class CameraService {
 
 	public void setNoBob(boolean value) {
 		this.noBob = value;
+	}
+
+	/** 1.0 keeps vanilla damage tilt, 0.0 removes it. */
+	public float damageTiltFactor() {
+		return damageTiltFactor;
+	}
+
+	public void setDamageTiltFactor(float value) {
+		this.damageTiltFactor = Math.max(0.0F, Math.min(1.0F, value));
 	}
 
 	public boolean isZooming() {

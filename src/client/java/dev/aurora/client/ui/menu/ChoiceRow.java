@@ -1,0 +1,119 @@
+package dev.aurora.client.ui.menu;
+
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+/** Label plus a previous/next selector, used for crosshair shapes. */
+public final class ChoiceRow<T> extends MenuWidget {
+	private static final int CONTROL_WIDTH = 148;
+	private static final int CONTROL_HEIGHT = 20;
+	private static final int ARROW_WIDTH = 20;
+
+	private final String label;
+	private final List<Choice<T>> choices;
+	private final String[] choiceLabels;
+	private final Supplier<T> getter;
+	private final Consumer<T> setter;
+
+	public ChoiceRow(String labelKey, List<Choice<T>> choices, Supplier<T> getter, Consumer<T> setter) {
+		this.label = Component.translatable(labelKey).getString();
+		this.choices = choices;
+		this.choiceLabels = new String[choices.size()];
+
+		for (int index = 0; index < choices.size(); index++) {
+			choiceLabels[index] = Component.translatable(choices.get(index).labelKey()).getString();
+		}
+
+		this.getter = getter;
+		this.setter = setter;
+	}
+
+	@Override
+	public void render(GuiGraphics graphics, int mouseX, int mouseY, float deltaSeconds) {
+		Font font = MenuFont.regular();
+		boolean hovered = interactive() && isOver(mouseX, mouseY);
+
+		if (hovered) {
+			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_CARD, MenuTheme.SURFACE_HOVER);
+		}
+
+		String shownLabel = Draw.trim(font, label, width - CONTROL_WIDTH - 30);
+		graphics.drawString(font, shownLabel, x + 10, Draw.textY(font, y, height),
+			interactive() ? MenuTheme.TEXT : MenuTheme.DIM, false);
+
+		int controlX = x + width - CONTROL_WIDTH - 10;
+		int controlY = y + (height - CONTROL_HEIGHT) / 2;
+		Draw.outlined(graphics, controlX, controlY, CONTROL_WIDTH, CONTROL_HEIGHT, MenuTheme.RADIUS_CONTROL,
+			MenuTheme.SURFACE, MenuTheme.PANEL_BORDER);
+
+		int index = currentIndex();
+		boolean leftHovered = isOverArrow(mouseX, mouseY, controlX);
+		boolean rightHovered = isOverArrow(mouseX, mouseY, controlX + CONTROL_WIDTH - ARROW_WIDTH);
+		int arrowColor = interactive() ? MenuTheme.MUTED : MenuTheme.DIM;
+		int leftColor = leftHovered && interactive() ? MenuTheme.ACCENT_LIGHT : arrowColor;
+		int rightColor = rightHovered && interactive() ? MenuTheme.ACCENT_LIGHT : arrowColor;
+
+		int textY = controlY + (CONTROL_HEIGHT - font.lineHeight) / 2;
+		graphics.drawString(font, "<", controlX + 7, textY, leftColor, false);
+		graphics.drawString(font, ">", controlX + CONTROL_WIDTH - 12, textY, rightColor, false);
+
+		String trimmed = Draw.trim(font, choiceLabels[index], CONTROL_WIDTH - ARROW_WIDTH * 2 - 6);
+		graphics.drawString(font, trimmed, controlX + (CONTROL_WIDTH - font.width(trimmed)) / 2, textY,
+			interactive() ? MenuTheme.TEXT : MenuTheme.DIM, false);
+	}
+
+	@Override
+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		if (!interactive() || button != 0 || !isOver(mouseX, mouseY)) {
+			return false;
+		}
+
+		int controlX = x + width - CONTROL_WIDTH - 10;
+
+		if (isOverArrow(mouseX, mouseY, controlX)) {
+			cycle(-1);
+			UiSound.click();
+			return true;
+		}
+
+		if (isOverArrow(mouseX, mouseY, controlX + CONTROL_WIDTH - ARROW_WIDTH)) {
+			cycle(1);
+			UiSound.click();
+			return true;
+		}
+
+		return false;
+	}
+
+	private boolean isOverArrow(double mouseX, double mouseY, int arrowX) {
+		int controlY = y + (height - CONTROL_HEIGHT) / 2;
+		return mouseX >= arrowX && mouseX < arrowX + ARROW_WIDTH
+			&& mouseY >= controlY && mouseY < controlY + CONTROL_HEIGHT;
+	}
+
+	private int currentIndex() {
+		T value = getter.get();
+
+		for (int index = 0; index < choices.size(); index++) {
+			if (choices.get(index).value().equals(value)) {
+				return index;
+			}
+		}
+
+		return 0;
+	}
+
+	private void cycle(int direction) {
+		int size = choices.size();
+		int next = Math.floorMod(currentIndex() + direction, size);
+		setter.accept(choices.get(next).value());
+	}
+
+	public record Choice<T>(T value, String labelKey) {
+	}
+}

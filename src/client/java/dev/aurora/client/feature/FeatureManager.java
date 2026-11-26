@@ -1,6 +1,7 @@
 package dev.aurora.client.feature;
 
 import dev.aurora.Aurora;
+import dev.aurora.client.config.AuroraConfig;
 import dev.aurora.client.config.ConfigManager;
 import net.minecraft.client.Minecraft;
 
@@ -91,6 +92,34 @@ public final class FeatureManager {
 				Aurora.LOGGER.error("Feature {} could not read the new config", feature.id(), throwable);
 			}
 		}
+	}
+
+	/**
+	 * Restores every feature to its declared default and re-seeds the
+	 * {@code features} map. Run after {@code ConfigManager#resetToDefaults()},
+	 * because that method replaces the whole config tree.
+	 */
+	public void resetToDefaults() {
+		AuroraConfig config = configManager.config();
+		config.features.clear();
+		failed.clear();
+
+		for (Feature feature : features.values()) {
+			boolean enabled = feature.defaultEnabled();
+			config.features.put(feature.id(), enabled);
+
+			try {
+				feature.applyConfig(config);
+			} catch (Throwable throwable) {
+				Aurora.LOGGER.error("Feature {} could not read the default config", feature.id(), throwable);
+			}
+
+			if (feature.isEnabled() != enabled) {
+				guarded(feature, () -> feature.setEnabled(enabled));
+			}
+		}
+
+		configManager.save();
 	}
 
 	public void tick(Minecraft client) {

@@ -3,6 +3,7 @@
 	"package": "dev.aurora.client.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
+		"FontAccessor",
 		"GameRendererMixin",
 		"MultiPlayerGameModeMixin"
 	],
