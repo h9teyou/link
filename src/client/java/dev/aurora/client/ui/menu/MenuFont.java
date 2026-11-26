@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * The menu typeface.
  *
- * <p>Aurora ships IBM Plex Sans (SIL OFL, see {@code assets/aurora/font/OFL.txt})
+ * <p>Aurora ships IBM Plex Sans (SIL OFL, see {@code assets/aurora/font/ofl.txt})
  * as a resource-pack font instead of using the vanilla pixel font. A
  * proportional grotesque is what makes the menu read as a modern interface
  * rather than a Minecraft screen, and it carries the Cyrillic strings too.</p>
