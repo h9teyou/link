@@ -2,7 +2,7 @@
 	"providers": [
 		{
 			"type": "ttf",
-			"file": "aurora:font/ibmplexsans-regular.ttf",
+			"file": "aurora:ibmplexsans-regular.ttf",
 			"size": 10.0,
 			"oversample": 4.0
 		}
