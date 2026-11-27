@@ -55,8 +55,8 @@ public final class ChipToggle extends MenuWidget {
 
 		Draw.outlined(graphics, x, y, width, height, height / 2, fill, border);
 
-		String shown = Draw.trim(font, label, width - 18);
-		graphics.drawString(font, shown, x + 9, Draw.textY(font, y, height), textColor, false);
+		String shown = Draw.trim(font, label, width - 16);
+		graphics.drawString(font, shown, x + 8, Draw.textY(font, y, height), textColor, false);
 	}
 
 	@Override

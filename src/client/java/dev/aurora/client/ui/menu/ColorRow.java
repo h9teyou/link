@@ -53,16 +53,23 @@ public final class ColorRow extends MenuWidget {
 			hex = String.format("#%06X", color & 0xFFFFFF);
 		}
 
-		String shownLabel = Draw.trim(font, label, width - SWATCH_WIDTH - 90);
-		graphics.drawString(font, shownLabel, x + 12, Draw.textY(font, y, height),
+		boolean showHex = width >= 180;
+		int reserved = SWATCH_WIDTH + (showHex ? 90 : 24);
+		String shownLabel = Draw.trim(font, label, width - reserved);
+		graphics.drawString(font, shownLabel, x + 10, Draw.textY(font, y, height),
 			hovered ? MenuTheme.TEXT_ON_DARK : interactive() ? MenuTheme.TEXT : MenuTheme.DIM, false);
-		graphics.drawString(font, hex, x + width - SWATCH_WIDTH - 18 - font.width(hex),
-			Draw.textY(font, y, height), hovered ? 0xFFD8D3CA : MenuTheme.MUTED, false);
 
-		int swatchX = x + width - SWATCH_WIDTH - 12;
+		if (showHex) {
+			graphics.drawString(font, hex, x + width - SWATCH_WIDTH - 18 - font.width(hex),
+				Draw.textY(font, y, height), hovered ? 0xFFD8D3CA : MenuTheme.MUTED, false);
+		}
+
+		int swatchX = x + width - SWATCH_WIDTH - 10;
 		int swatchY = y + (height - SWATCH_HEIGHT) / 2;
+		// A translucent dark edge keeps white and black swatches visible on the
+		// light row; the window border colour disappears on light surfaces.
 		Draw.outlined(graphics, swatchX, swatchY, SWATCH_WIDTH, SWATCH_HEIGHT, SWATCH_HEIGHT / 2,
-			0xFF000000 | (color & 0xFFFFFF), hovered ? 0xFF5C574F : MenuTheme.PANEL_BORDER);
+			0xFF000000 | (color & 0xFFFFFF), hovered ? 0xFF5C574F : 0x33000000);
 	}
 
 	@Override

@@ -2,14 +2,13 @@ package dev.aurora.client.ui.menu;
 
 import dev.aurora.Aurora;
 import dev.aurora.client.AuroraClient;
-import dev.aurora.client.camera.HurtCamFeature;
-import dev.aurora.client.camera.NoBobFeature;
-import dev.aurora.client.camera.ZoomFeature;
 import dev.aurora.client.config.AuroraConfig;
-import dev.aurora.client.hud.CrosshairFeature;
-import dev.aurora.client.hud.HitMarkerFeature;
+import dev.aurora.client.feature.FeatureIds;
+import dev.aurora.client.hud.ArmorHudFeature;
+import dev.aurora.client.hud.DeathCoordsFeature;
+import dev.aurora.client.hud.EffectsHudFeature;
 import dev.aurora.client.hud.HudRow;
-import dev.aurora.client.hud.HudVisibilityFeature;
+import dev.aurora.client.hud.WatermarkFeature;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -20,53 +19,39 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
+import java.util.function.DoubleSupplier;
+import java.util.function.Function;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 
 /**
  * The Aurora menu.
  *
- * <p>A single custom screen instead of a widget toolkit: the design needs a
- * sliding tab rail, a custom typeface and a dark gradient that no stock screen
- * provides. Everything is drawn from primitives, so the screen has no texture
- * dependencies and scales with the GUI.</p>
+ * <p>A centred, non-fullscreen window over a lightly blurred world. A tab rail
+ * on the left selects a category and the right side is a single scrollable list
+ * of rows. Keeping one list instead of several columns is what lets the feature
+ * set grow without shrinking every control to an unreadable width.</p>
  *
- * <p>The panel is deliberately small: the world stays visible around it, which
- * is the point of an in-game settings overlay. State is written straight into
- * the live config objects and saved with the debounced writer, so the same code
- * path serves the menu, the config file and the features.</p>
+ * <p>Layout is a pure function of the GUI-scaled window. State is written
+ * straight into the live config objects and saved with the debounced writer, so
+ * the menu, the config file and the features share one code path.</p>
  */
 public final class AuroraMenuScreen extends Screen {
-	private static final String[] TAB_KEYS = {
-		"menu.aurora.tab.crosshair",
-		"menu.aurora.tab.hud",
-		"menu.aurora.tab.camera",
-		"menu.aurora.tab.about"
-	};
-	private static final MenuIcon[] TAB_ICONS = {
-		MenuIcon.CROSSHAIR,
-		MenuIcon.LAYERS,
-		MenuIcon.CAMERA,
-		MenuIcon.SPARKLE
-	};
-	private static final int TAB_COUNT = TAB_KEYS.length;
-
-	private static final int PANEL_MAX_WIDTH = 560;
-	private static final int PANEL_MAX_HEIGHT = 384;
-	private static final int MARGIN = 20;
-	private static final int HEADER_HEIGHT = 44;
-	private static final int FOOTER_HEIGHT = 36;
-	private static final int RAIL_WIDTH = 136;
-	private static final int TAB_HEIGHT = 30;
-	private static final int TAB_GAP = 4;
-	private static final int ROW_HEIGHT = 30;
-	private static final int ROW_GAP = 3;
-	private static final int SECTION_HEIGHT = 20;
-	private static final int SECTION_GAP = 4;
-	private static final int INFO_HEIGHT = 22;
-	private static final int INFO_GAP = 3;
+	private static final int ROW_HEIGHT = 24;
+	private static final int SLIDER_HEIGHT = 30;
+	private static final int CHOICE_HEIGHT = 38;
 	private static final int CHIP_HEIGHT = 21;
-	private static final int CHIP_GAP = 3;
-	private static final float CHIP_WIDTH = 0.48F;
-	private static final float CHIP_OFFSET = 0.52F;
+	private static final int INFO_HEIGHT = 21;
+	private static final int BUTTON_HEIGHT = 24;
+	private static final int SUBHEADER_HEIGHT = 15;
+	private static final int ROW_GAP = 3;
+
+	private static final float CHIP_WIDTH = 0.485F;
+	private static final float CHIP_OFFSET = 0.515F;
 
 	private static final List<ChoiceRow.Choice<AuroraConfig.CrosshairStyle>> STYLE_CHOICES = List.of(
 		new ChoiceRow.Choice<>(AuroraConfig.CrosshairStyle.CROSS, "crosshair.aurora.cross"),
@@ -80,43 +65,50 @@ public final class AuroraMenuScreen extends Screen {
 		new ChoiceRow.Choice<>(AuroraConfig.CrosshairStyle.STAR, "crosshair.aurora.star")
 	);
 
+	private static final List<ChoiceRow.Choice<AuroraConfig.TimePreset>> TIME_CHOICES = List.of(
+		new ChoiceRow.Choice<>(AuroraConfig.TimePreset.DAWN, "time.aurora.dawn"),
+		new ChoiceRow.Choice<>(AuroraConfig.TimePreset.MORNING, "time.aurora.morning"),
+		new ChoiceRow.Choice<>(AuroraConfig.TimePreset.DAY, "time.aurora.day"),
+		new ChoiceRow.Choice<>(AuroraConfig.TimePreset.EVENING, "time.aurora.evening"),
+		new ChoiceRow.Choice<>(AuroraConfig.TimePreset.SUNSET, "time.aurora.sunset"),
+		new ChoiceRow.Choice<>(AuroraConfig.TimePreset.NIGHT, "time.aurora.night"),
+		new ChoiceRow.Choice<>(AuroraConfig.TimePreset.CUSTOM, "time.aurora.custom")
+	);
+
+	private static final List<ChoiceRow.Choice<AuroraConfig.AspectRatioPreset>> ASPECT_CHOICES = List.of(
+		new ChoiceRow.Choice<>(AuroraConfig.AspectRatioPreset.VANILLA, "aspect.aurora.vanilla"),
+		new ChoiceRow.Choice<>(AuroraConfig.AspectRatioPreset.RATIO_16_9, "aspect.aurora.16_9"),
+		new ChoiceRow.Choice<>(AuroraConfig.AspectRatioPreset.RATIO_16_10, "aspect.aurora.16_10"),
+		new ChoiceRow.Choice<>(AuroraConfig.AspectRatioPreset.RATIO_21_9, "aspect.aurora.21_9"),
+		new ChoiceRow.Choice<>(AuroraConfig.AspectRatioPreset.RATIO_4_3, "aspect.aurora.4_3"),
+		new ChoiceRow.Choice<>(AuroraConfig.AspectRatioPreset.CUSTOM, "aspect.aurora.custom")
+	);
+
 	private final Screen parent;
 	private final AuroraClient aurora = AuroraClient.get();
-	private final List<MenuWidget> rows = new ArrayList<>();
-	private final float[] scroll = new float[TAB_COUNT];
-	private final float[] tabPress = new float[TAB_COUNT];
+	private final List<Tab> tabs = new ArrayList<>();
 
 	private MenuButton resetButton;
 	private MenuButton doneButton;
 	private ColorPickerPopup picker;
-	private final String[] tabLabels = new String[TAB_COUNT];
 	private String[] titleGlyphs = new String[0];
-	private String[] subtitleGlyphs = new String[0];
-	private String[] autosaveGlyphs = new String[0];
 
-	private int selectedTab;
 	private float open;
 	private float openEase;
 	private long lastFrameNanos;
-	private float pillY = -1.0F;
-	private float pillVelocity;
-	private int pillTarget;
+	private int activeTab;
 
 	private int panelX;
 	private int panelY;
-	private int basePanelY;
-	private int panelW;
-	private int panelH;
-	private int railX;
+	private int panelWidth;
+	private int panelHeight;
+	private int sidebarWidth;
+	private int headerHeight;
+	private int footerHeight;
 	private int contentX;
 	private int contentY;
-	private int contentW;
-	private int contentH;
-	private int tabStartY;
-	private int tabHeight = TAB_HEIGHT;
-	private int rowX;
-	private int rowW;
-	private float contentHeight;
+	private int contentWidth;
+	private int contentHeight;
 
 	public AuroraMenuScreen(Screen parent) {
 		super(Component.translatable("menu.aurora.title"));
@@ -129,23 +121,13 @@ public final class AuroraMenuScreen extends Screen {
 		open = 0.0F;
 		openEase = 0.0F;
 		lastFrameNanos = 0L;
-		pillY = -1.0F;
-		pillVelocity = 0.0F;
+		activeTab = 0;
 		picker = null;
 
-		for (int index = 0; index < TAB_COUNT; index++) {
-			tabLabels[index] = Component.translatable(TAB_KEYS[index]).getString();
-		}
-
 		titleGlyphs = Draw.glyphs(Component.translatable("menu.aurora.title").getString().toUpperCase(Locale.ROOT));
-		subtitleGlyphs = Draw.glyphs(
-			Component.translatable("menu.aurora.subtitle").getString().toUpperCase(Locale.ROOT));
-		autosaveGlyphs = Draw.glyphs(
-			Component.translatable("menu.aurora.autosave").getString().toUpperCase(Locale.ROOT));
-
 		resetButton = new MenuButton("menu.aurora.reset", false, this::resetDefaults);
 		doneButton = new MenuButton("menu.aurora.done", true, this::onClose);
-		rebuildRows();
+		rebuildTabs();
 	}
 
 	private AuroraConfig config() {
@@ -159,46 +141,56 @@ public final class AuroraMenuScreen extends Screen {
 	// ---------------------------------------------------------------- layout
 
 	private void layout() {
-		int margin = Math.min(MARGIN, Math.max(8, height / 20));
-		panelW = Math.min(width - margin * 2, PANEL_MAX_WIDTH);
-		panelH = Math.min(height - margin * 2, PANEL_MAX_HEIGHT);
-		panelX = (width - panelW) / 2;
-		basePanelY = (height - panelH) / 2;
-		// The sheet drops in from above the viewport instead of fading in place.
-		panelY = basePanelY - (int) ((1.0F - openEase) * (basePanelY + panelH + 40));
+		int margin = Math.max(10, Math.min(24, width / 40));
+		panelWidth = Math.max(1, Math.min(640, width - margin * 2));
+		panelHeight = Math.max(1, Math.min(440, height - margin * 2));
+		panelX = (width - panelWidth) / 2;
+		panelY = (height - panelHeight) / 2;
 
-		railX = panelX + panelW - RAIL_WIDTH - 10;
-		contentX = panelX + 20;
-		contentY = panelY + HEADER_HEIGHT;
-		contentW = railX - contentX - 12;
-		contentH = panelH - HEADER_HEIGHT - FOOTER_HEIGHT;
-		rowX = contentX;
-		rowW = contentW - 4;
+		sidebarWidth = Math.min(136, Math.max(86, panelWidth / 4));
+		headerHeight = Math.min(56, Math.max(40, panelHeight / 8));
+		footerHeight = Math.min(46, Math.max(36, panelHeight / 9));
+		contentX = panelX + sidebarWidth + 14;
+		contentY = panelY + headerHeight;
+		contentWidth = Math.max(1, panelWidth - sidebarWidth - 28);
+		contentHeight = Math.max(1, panelHeight - headerHeight - footerHeight);
 
-		// Shrink the tabs before they can spill into the footer on a short window.
-		int available = Math.max(1, contentH - 8);
-		tabHeight = Math.min(TAB_HEIGHT, Math.max(18, (available - (TAB_COUNT - 1) * TAB_GAP) / TAB_COUNT));
-		int tabsHeight = TAB_COUNT * tabHeight + (TAB_COUNT - 1) * TAB_GAP;
-		tabStartY = contentY + Math.max(4, (contentH - tabsHeight) / 2);
-		pillTarget = tabStartY + selectedTab * (tabHeight + TAB_GAP);
+		int available = Math.max(1, panelHeight - headerHeight - footerHeight);
+		// Two-pixel gaps and 12 px tabs keep the rail inside the window down to
+		// 320×180 GUI units; below that vanilla's own screens stop fitting too.
+		int tabGap = available < 120 ? 2 : 4;
+		int tabHeight = Math.max(12, Math.min(28, (available - tabGap * (tabs.size() - 1)) / tabs.size()));
+		int tabX = panelX + 10;
+		int tabWidth = sidebarWidth - 20;
+		int tabY = panelY + headerHeight;
 
-		float maxScroll = Math.max(0.0F, contentHeight - contentH + 6.0F);
-
-		if (scroll[selectedTab] > maxScroll) {
-			scroll[selectedTab] = maxScroll;
+		for (Tab tab : tabs) {
+			tab.x = tabX;
+			tab.y = tabY;
+			tab.width = tabWidth;
+			tab.height = tabHeight;
+			tabY += tabHeight + tabGap;
 		}
 
-		for (MenuWidget row : rows) {
-			int left = rowX + Math.round(rowW * row.baseXFraction());
-			int rowWidth = Math.max(1, Math.round(rowW * row.baseWidthFraction()));
-			row.place(left, contentY + Math.round(row.baseY() - scroll[selectedTab]), rowWidth,
-				Math.round(row.baseHeight()));
+		Tab tab = tabs.get(activeTab);
+		float total = tab.contentHeight;
+		tab.maxScroll = Math.max(0.0F, total - contentHeight);
+		tab.scroll = Math.max(0.0F, Math.min(tab.maxScroll, tab.scroll));
+
+		float slide = -(1.0F - openEase) * 18.0F;
+		float cursorY = contentY - tab.scroll + slide;
+
+		for (MenuWidget widget : tab.widgets) {
+			int widgetX = contentX + Math.round(contentWidth * widget.baseXFraction());
+			int widgetWidth = Math.max(1, Math.round(contentWidth * widget.baseWidthFraction()));
+			widget.place(widgetX, Math.round(cursorY + widget.baseY()), widgetWidth,
+				Math.round(widget.baseHeight()));
 		}
 
-		if (resetButton != null) {
-			doneButton.place(panelX + panelW - 20 - 88, panelY + panelH - 29, 88, 22);
-			resetButton.place(panelX + panelW - 20 - 88 - 8 - 104, panelY + panelH - 29, 104, 22);
-		}
+		int buttonWidth = Math.max(60, Math.min(150, (contentWidth - 10) / 2));
+		int buttonY = panelY + panelHeight - footerHeight + (footerHeight - BUTTON_HEIGHT) / 2;
+		resetButton.place(contentX, buttonY, buttonWidth, BUTTON_HEIGHT);
+		doneButton.place(contentX + contentWidth - buttonWidth, buttonY, buttonWidth, BUTTON_HEIGHT);
 	}
 
 	private float frameDelta() {
@@ -210,157 +202,296 @@ public final class AuroraMenuScreen extends Screen {
 
 	// ---------------------------------------------------------------- content
 
-	private void rebuildRows() {
-		rows.clear();
-		float cursor = 0.0F;
+	private void rebuildTabs() {
+		tabs.clear();
 
-		switch (selectedTab) {
-			case 0 -> cursor = buildCrosshairTab(cursor);
-			case 1 -> cursor = buildHudTab(cursor);
-			case 2 -> cursor = buildCameraTab(cursor);
-			default -> cursor = buildAboutTab(cursor);
-		}
+		TabBuilder crosshair = new TabBuilder("menu.aurora.column.crosshair")
+			.feature("feature.aurora.custom_crosshair", FeatureIds.CUSTOM_CROSSHAIR)
+			.choice("option.aurora.crosshair_style", STYLE_CHOICES,
+				() -> config().hud.crosshairStyle,
+				value -> {
+					config().hud.crosshairStyle = value;
+					save();
+				})
+			.color("option.aurora.crosshair_color",
+				() -> config().hud.crosshairColor,
+				value -> {
+					config().hud.crosshairColor = value;
+					save();
+				})
+			.slider("option.aurora.crosshair_scale", 0.5D, 3.0D, 0.05D,
+				() -> config().hud.crosshairScale,
+				value -> {
+					config().hud.crosshairScale = (float) value;
+					save();
+				},
+				value -> String.format(Locale.ROOT, "%.2fx", value))
+			.slider("option.aurora.crosshair_gap", 0.0D, 12.0D, 1.0D,
+				() -> config().hud.crosshairGap,
+				value -> {
+					config().hud.crosshairGap = (int) Math.round(value);
+					save();
+				},
+				value -> Integer.toString((int) Math.round(value)))
+			.slider("option.aurora.crosshair_thickness", 1.0D, 4.0D, 1.0D,
+				() -> config().hud.crosshairThickness,
+				value -> {
+					config().hud.crosshairThickness = (int) Math.round(value);
+					save();
+				},
+				value -> Integer.toString((int) Math.round(value)))
+			.slider("option.aurora.crosshair_length", 1.0D, 16.0D, 1.0D,
+				() -> config().hud.crosshairLength,
+				value -> {
+					config().hud.crosshairLength = (int) Math.round(value);
+					save();
+				},
+				value -> Integer.toString((int) Math.round(value)))
+			.toggle("option.aurora.crosshair_outline",
+				() -> config().hud.crosshairOutline,
+				value -> {
+					config().hud.crosshairOutline = value;
+					save();
+				});
+		crosshair.finish();
 
-		contentHeight = cursor;
-	}
-
-	private float buildCrosshairTab(float cursor) {
-		cursor = section(cursor, "menu.aurora.section.crosshair");
-		cursor = row(cursor, new ToggleRow("feature.aurora.custom_crosshair",
-			() -> aurora.features().isEnabled(CrosshairFeature.ID),
-			value -> aurora.features().setEnabled(CrosshairFeature.ID, value)));
-		cursor = row(cursor, new ChoiceRow<>("option.aurora.crosshair_style", STYLE_CHOICES,
-			() -> config().hud.crosshairStyle,
-			value -> {
-				config().hud.crosshairStyle = value;
-				save();
-			}));
-		cursor = row(cursor, new ColorRow("option.aurora.crosshair_color",
-			() -> config().hud.crosshairColor,
-			value -> {
-				config().hud.crosshairColor = value;
-				save();
-			}, this::openPicker));
-		cursor = row(cursor, new SliderRow("option.aurora.crosshair_scale", 0.5D, 3.0D, 0.05D,
-			() -> config().hud.crosshairScale,
-			value -> {
-				config().hud.crosshairScale = (float) value;
-				save();
-			},
-			value -> String.format(Locale.ROOT, "%.2fx", value)));
-		cursor = row(cursor, new SliderRow("option.aurora.crosshair_gap", 0.0D, 12.0D, 1.0D,
-			() -> config().hud.crosshairGap,
-			value -> {
-				config().hud.crosshairGap = (int) Math.round(value);
-				save();
-			},
-			value -> Integer.toString((int) Math.round(value))));
-		cursor = row(cursor, new SliderRow("option.aurora.crosshair_thickness", 1.0D, 4.0D, 1.0D,
-			() -> config().hud.crosshairThickness,
-			value -> {
-				config().hud.crosshairThickness = (int) Math.round(value);
-				save();
-			},
-			value -> Integer.toString((int) Math.round(value))));
-		cursor = row(cursor, new SliderRow("option.aurora.crosshair_length", 1.0D, 16.0D, 1.0D,
-			() -> config().hud.crosshairLength,
-			value -> {
-				config().hud.crosshairLength = (int) Math.round(value);
-				save();
-			},
-			value -> Integer.toString((int) Math.round(value))));
-		cursor = row(cursor, new ToggleRow("option.aurora.crosshair_outline",
-			() -> config().hud.crosshairOutline,
-			value -> {
-				config().hud.crosshairOutline = value;
-				save();
-			}));
-		return cursor;
-	}
-
-	private float buildHudTab(float cursor) {
-		cursor = section(cursor, "menu.aurora.section.hit_marker");
-		cursor = row(cursor, new ToggleRow("feature.aurora.hit_marker",
-			() -> aurora.features().isEnabled(HitMarkerFeature.ID),
-			value -> aurora.features().setEnabled(HitMarkerFeature.ID, value)));
-		cursor = row(cursor, new ColorRow("option.aurora.hit_marker_color",
-			() -> config().hud.hitMarkerColor,
-			value -> {
-				config().hud.hitMarkerColor = value;
-				save();
-			}, this::openPicker));
-		cursor = row(cursor, new SliderRow("option.aurora.hit_marker_duration", 50.0D, 2000.0D, 50.0D,
-			() -> config().hud.hitMarkerDurationMs,
-			value -> {
-				config().hud.hitMarkerDurationMs = (int) Math.round(value);
-				save();
-			},
-			value -> Math.round(value) + " ms"));
-
-		cursor = section(cursor, "menu.aurora.section.hud_elements");
-		cursor = row(cursor, new ToggleRow("feature.aurora.hud_visibility",
-			() -> aurora.features().isEnabled(HudVisibilityFeature.ID),
-			value -> aurora.features().setEnabled(HudVisibilityFeature.ID, value)));
+		TabBuilder hud = new TabBuilder("menu.aurora.column.hud")
+			.feature("feature.aurora.hit_marker", FeatureIds.HIT_MARKER)
+			.color("option.aurora.hit_marker_color",
+				() -> config().hud.hitMarkerColor,
+				value -> {
+					config().hud.hitMarkerColor = value;
+					save();
+				})
+			.slider("option.aurora.hit_marker_duration", 50.0D, 2000.0D, 50.0D,
+				() -> config().hud.hitMarkerDurationMs,
+				value -> {
+					config().hud.hitMarkerDurationMs = (int) Math.round(value);
+					save();
+				},
+				value -> Math.round(value) + " ms")
+			.feature("feature.aurora.hud_visibility", FeatureIds.HUD_VISIBILITY);
 
 		HudRow[] hudRows = HudRow.values();
 
 		for (int index = 0; index < hudRows.length; index += 2) {
-			HudRow left = hudRows[index];
-			HudRow right = index + 1 < hudRows.length ? hudRows[index + 1] : null;
-			cursor = chipRow(cursor, hudChip(left), right == null ? null : hudChip(right));
+			hud.chipPair(hudChip(hudRows[index]),
+				index + 1 < hudRows.length ? hudChip(hudRows[index + 1]) : null);
 		}
 
-		return cursor;
-	}
+		hud.subheader("menu.aurora.section.hud_modules")
+			.feature("feature.aurora.watermark", WatermarkFeature.ID)
+			.feature("feature.aurora.effects_hud", EffectsHudFeature.ID)
+			.feature("feature.aurora.armor_hud", ArmorHudFeature.ID)
+			.feature("feature.aurora.death_coords", DeathCoordsFeature.ID);
+		hud.finish();
 
-	private float buildCameraTab(float cursor) {
-		cursor = section(cursor, "menu.aurora.section.zoom");
-		cursor = row(cursor, new ToggleRow("feature.aurora.zoom",
-			() -> aurora.features().isEnabled(ZoomFeature.ID),
-			value -> aurora.features().setEnabled(ZoomFeature.ID, value)));
-		cursor = row(cursor, new SliderRow("option.aurora.zoom_fov", 5.0D, 100.0D, 5.0D,
-			() -> config().camera.zoomFovMultiplier * 100.0D,
-			value -> {
-				config().camera.zoomFovMultiplier = value / 100.0D;
-				save();
-			},
-			value -> Math.round(value) + "%"));
-		cursor = info(cursor, "option.aurora.zoom_key", text("menu.aurora.value.unbound"));
+		TabBuilder camera = new TabBuilder("menu.aurora.column.camera")
+			.feature("feature.aurora.zoom", FeatureIds.ZOOM)
+			.slider("option.aurora.zoom_fov", 5.0D, 100.0D, 5.0D,
+				() -> config().camera.zoomFovMultiplier * 100.0D,
+				value -> {
+					config().camera.zoomFovMultiplier = value / 100.0D;
+					save();
+				},
+				value -> Math.round(value) + "%")
+			.feature("feature.aurora.no_bob", FeatureIds.NO_BOB)
+			.feature("feature.aurora.hurt_cam", FeatureIds.HURT_CAM)
+			.slider("option.aurora.damage_tilt", 0.0D, 100.0D, 5.0D,
+				() -> config().camera.damageTiltMultiplier * 100.0D,
+				value -> {
+					config().camera.damageTiltMultiplier = value / 100.0D;
+					aurora.features().applyConfig();
+					save();
+				},
+				value -> Math.round(value) + "%")
+			.subheader("menu.aurora.section.aspect")
+			.feature("feature.aurora.aspect_ratio", FeatureIds.ASPECT_RATIO)
+			.choice("option.aurora.aspect_preset", ASPECT_CHOICES,
+				() -> config().visuals.aspectRatio,
+				value -> {
+					config().visuals.aspectRatio = value;
+					save();
+				})
+			.slider("option.aurora.custom_aspect", 0.5D, 3.0D, 0.01D,
+				() -> config().visuals.customAspect,
+				value -> {
+					config().visuals.customAspect = value;
+					save();
+				},
+				value -> String.format(Locale.ROOT, "%.2f:1", value));
+		camera.finish();
 
-		cursor = section(cursor, "menu.aurora.section.motion");
-		cursor = row(cursor, new ToggleRow("feature.aurora.no_bob",
-			() -> aurora.features().isEnabled(NoBobFeature.ID),
-			value -> aurora.features().setEnabled(NoBobFeature.ID, value)));
-		cursor = row(cursor, new ToggleRow("feature.aurora.hurt_cam",
-			() -> aurora.features().isEnabled(HurtCamFeature.ID),
-			value -> aurora.features().setEnabled(HurtCamFeature.ID, value)));
-		cursor = row(cursor, new SliderRow("option.aurora.damage_tilt", 0.0D, 100.0D, 5.0D,
-			() -> config().camera.damageTiltMultiplier * 100.0D,
-			value -> {
-				config().camera.damageTiltMultiplier = value / 100.0D;
-				aurora.features().applyConfig();
-				save();
-			},
-			value -> Math.round(value) + "%"));
-		return cursor;
-	}
+		TabBuilder visuals = new TabBuilder("menu.aurora.column.visuals")
+			.subheader("menu.aurora.section.world")
+			.feature("feature.aurora.time_changer", FeatureIds.TIME_CHANGER)
+			.choice("option.aurora.time_preset", TIME_CHOICES,
+				() -> config().visuals.timePreset,
+				value -> {
+					config().visuals.timePreset = value;
+					save();
+				})
+			.slider("option.aurora.custom_time", 0.0D, 23999.0D, 100.0D,
+				() -> config().visuals.customTime,
+				value -> {
+					config().visuals.customTime = (int) Math.round(value);
+					save();
+				},
+				value -> Integer.toString((int) Math.round(value)))
+			.feature("feature.aurora.fullbright", FeatureIds.FULLBRIGHT)
+			.slider("option.aurora.gamma", 1.0D, 10.0D, 0.5D,
+				() -> config().visuals.gamma,
+				value -> {
+					config().visuals.gamma = value;
+					save();
+				},
+				value -> String.format(Locale.ROOT, "%.1f", value))
+			.feature("feature.aurora.fog", FeatureIds.FOG)
+			.color("option.aurora.fog_color",
+				() -> config().visuals.fogColor,
+				value -> {
+					config().visuals.fogColor = value;
+					save();
+				})
+			.slider("option.aurora.fog_density", 0.0D, 2.0D, 0.05D,
+				() -> config().visuals.fogDensity,
+				value -> {
+					config().visuals.fogDensity = value;
+					save();
+				},
+				value -> Math.round(value * 100.0D) + "%")
+			.subheader("menu.aurora.section.screen")
+			.feature("feature.aurora.particles", FeatureIds.PARTICLES)
+			.slider("option.aurora.particle_multiplier", 0.0D, 1.0D, 0.05D,
+				() -> config().visuals.particleMultiplier,
+				value -> {
+					config().visuals.particleMultiplier = value;
+					save();
+				},
+				value -> Math.round(value * 100.0D) + "%")
+			.feature("feature.aurora.streamer_mode", FeatureIds.STREAMER_MODE)
+			.subheader("menu.aurora.section.removals")
+			.feature("feature.aurora.remove_fire", FeatureIds.REMOVE_FIRE)
+			.feature("feature.aurora.remove_water", FeatureIds.REMOVE_WATER)
+			.feature("feature.aurora.remove_vignette", FeatureIds.REMOVE_VIGNETTE)
+			.feature("feature.aurora.remove_pumpkin", FeatureIds.REMOVE_PUMPKIN)
+			.feature("feature.aurora.remove_scoreboard", FeatureIds.REMOVE_SCOREBOARD)
+			.subheader("menu.aurora.section.view_model")
+			.feature("feature.aurora.view_model", FeatureIds.VIEW_MODEL)
+			.slider("option.aurora.right_hand_x", -1.0D, 1.0D, 0.05D,
+				() -> config().visuals.rightHandX,
+				value -> {
+					config().visuals.rightHandX = (float) value;
+					save();
+				},
+				value -> String.format(Locale.ROOT, "%.2f", value))
+			.slider("option.aurora.right_hand_y", -1.0D, 1.0D, 0.05D,
+				() -> config().visuals.rightHandY,
+				value -> {
+					config().visuals.rightHandY = (float) value;
+					save();
+				},
+				value -> String.format(Locale.ROOT, "%.2f", value))
+			.slider("option.aurora.right_hand_z", -1.0D, 1.0D, 0.05D,
+				() -> config().visuals.rightHandZ,
+				value -> {
+					config().visuals.rightHandZ = (float) value;
+					save();
+				},
+				value -> String.format(Locale.ROOT, "%.2f", value))
+			.slider("option.aurora.right_scale", 0.1D, 2.0D, 0.05D,
+				() -> config().visuals.rightScale,
+				value -> {
+					config().visuals.rightScale = (float) value;
+					save();
+				},
+				value -> String.format(Locale.ROOT, "%.2fx", value))
+			.slider("option.aurora.left_hand_x", -1.0D, 1.0D, 0.05D,
+				() -> config().visuals.leftHandX,
+				value -> {
+					config().visuals.leftHandX = (float) value;
+					save();
+				},
+				value -> String.format(Locale.ROOT, "%.2f", value))
+			.slider("option.aurora.left_hand_y", -1.0D, 1.0D, 0.05D,
+				() -> config().visuals.leftHandY,
+				value -> {
+					config().visuals.leftHandY = (float) value;
+					save();
+				},
+				value -> String.format(Locale.ROOT, "%.2f", value))
+			.slider("option.aurora.left_hand_z", -1.0D, 1.0D, 0.05D,
+				() -> config().visuals.leftHandZ,
+				value -> {
+					config().visuals.leftHandZ = (float) value;
+					save();
+				},
+				value -> String.format(Locale.ROOT, "%.2f", value))
+			.slider("option.aurora.left_scale", 0.1D, 2.0D, 0.05D,
+				() -> config().visuals.leftScale,
+				value -> {
+					config().visuals.leftScale = (float) value;
+					save();
+				},
+				value -> String.format(Locale.ROOT, "%.2fx", value));
+		visuals.finish();
 
-	private float buildAboutTab(float cursor) {
-		cursor = section(cursor, "menu.aurora.section.about");
-		cursor = info(cursor, "menu.aurora.about.version", modVersion());
-		cursor = info(cursor, "menu.aurora.about.minecraft", "1.21.8");
-		cursor = info(cursor, "menu.aurora.about.loader", "Fabric");
-		cursor = info(cursor, "menu.aurora.about.license", "MIT");
+		TabBuilder ui = new TabBuilder("menu.aurora.column.interface")
+			.subheader("menu.aurora.section.hud_modules")
+			.feature("feature.aurora.watermark", WatermarkFeature.ID)
+			.color("option.aurora.watermark_color",
+				() -> config().hudModules.watermarkColor,
+				value -> {
+					config().hudModules.watermarkColor = value;
+					save();
+				})
+			.toggle("option.aurora.watermark_version",
+				() -> config().hudModules.watermarkShowVersion,
+				value -> {
+					config().hudModules.watermarkShowVersion = value;
+					aurora.features().applyConfig();
+					save();
+				})
+			.feature("feature.aurora.effects_hud", EffectsHudFeature.ID)
+			.color("option.aurora.effects_color",
+				() -> config().hudModules.effectsColor,
+				value -> {
+					config().hudModules.effectsColor = value;
+					save();
+				})
+			.toggle("option.aurora.effects_duration",
+				() -> config().hudModules.effectsShowDuration,
+				value -> {
+					config().hudModules.effectsShowDuration = value;
+					save();
+				})
+			.feature("feature.aurora.armor_hud", ArmorHudFeature.ID)
+			.color("option.aurora.armor_color",
+				() -> config().hudModules.armorColor,
+				value -> {
+					config().hudModules.armorColor = value;
+					save();
+				})
+			.toggle("option.aurora.armor_percentage",
+				() -> config().hudModules.armorShowPercentage,
+				value -> {
+					config().hudModules.armorShowPercentage = value;
+					save();
+				})
+			.feature("feature.aurora.death_coords", DeathCoordsFeature.ID)
+			.subheader("menu.aurora.section.controls")
+			.info("menu.aurora.keys.menu", text("menu.aurora.value.right_shift"))
+			.info("option.aurora.zoom_key", text("menu.aurora.value.unbound"));
+		ui.finish();
 
-		cursor = section(cursor, "menu.aurora.section.keys");
-		cursor = info(cursor, "menu.aurora.keys.menu", text("menu.aurora.value.right_shift"));
-		cursor = info(cursor, "menu.aurora.keys.zoom", text("menu.aurora.value.unbound"));
-		cursor = info(cursor, "menu.aurora.keys.hint", text("menu.aurora.value.controls"));
-
-		cursor = section(cursor, "menu.aurora.section.credits");
-		cursor = info(cursor, "menu.aurora.credits.team", text("menu.aurora.value.team"));
-		cursor = info(cursor, "menu.aurora.credits.built", "Java 21 / Gradle");
-		return cursor;
+		TabBuilder about = new TabBuilder("menu.aurora.column.about")
+			.info("menu.aurora.about.version", modVersion())
+			.info("menu.aurora.about.minecraft", "1.21.8")
+			.info("menu.aurora.about.loader", "Fabric")
+			.info("menu.aurora.about.license", "MIT")
+			.info("menu.aurora.credits.team", text("menu.aurora.value.team"))
+			.info("menu.aurora.credits.built", "Java 21");
+		about.finish();
 	}
 
 	private static String text(String key) {
@@ -372,45 +503,6 @@ public final class AuroraMenuScreen extends Screen {
 			.getModContainer(Aurora.MOD_ID)
 			.map(container -> container.getMetadata().getVersion().getFriendlyString())
 			.orElse("dev");
-	}
-
-	private float row(float cursor, MenuWidget widget) {
-		widget.setBaseY(cursor);
-		widget.setBaseHeight(ROW_HEIGHT);
-		rows.add(widget);
-		return cursor + ROW_HEIGHT + ROW_GAP;
-	}
-
-	private float section(float cursor, String key) {
-		SectionRow widget = new SectionRow(key);
-		widget.setBaseY(cursor);
-		widget.setBaseHeight(SECTION_HEIGHT);
-		rows.add(widget);
-		return cursor + SECTION_HEIGHT + SECTION_GAP;
-	}
-
-	private float info(float cursor, String key, String value) {
-		InfoRow widget = new InfoRow(key, value);
-		widget.setBaseY(cursor);
-		widget.setBaseHeight(INFO_HEIGHT);
-		rows.add(widget);
-		return cursor + INFO_HEIGHT + INFO_GAP;
-	}
-
-	private float chipRow(float cursor, ChipToggle left, ChipToggle right) {
-		left.setBaseY(cursor);
-		left.setBaseHeight(CHIP_HEIGHT);
-		left.setBaseBox(0.0F, CHIP_WIDTH);
-		rows.add(left);
-
-		if (right != null) {
-			right.setBaseY(cursor);
-			right.setBaseHeight(CHIP_HEIGHT);
-			right.setBaseBox(CHIP_OFFSET, CHIP_WIDTH);
-			rows.add(right);
-		}
-
-		return cursor + CHIP_HEIGHT + CHIP_GAP;
 	}
 
 	private ChipToggle hudChip(HudRow row) {
@@ -464,10 +556,26 @@ public final class AuroraMenuScreen extends Screen {
 	private void resetDefaults() {
 		aurora.configManager().resetToDefaults();
 		aurora.features().resetToDefaults();
-		rebuildRows();
+		picker = null;
+
+		for (Tab tab : tabs) {
+			tab.scroll = 0.0F;
+		}
 	}
 
 	// ---------------------------------------------------------------- drawing
+
+	@Override
+	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		if (minecraft != null && minecraft.level != null) {
+			// Blur the world behind the window. Vanilla only blurs when its own
+			// menu-blur option is on; Aurora asks for it explicitly so the
+			// window keeps its frosted look on every setup.
+			graphics.blurBeforeThisStratum();
+		} else {
+			super.renderBackground(graphics, mouseX, mouseY, partialTick);
+		}
+	}
 
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
@@ -476,15 +584,10 @@ public final class AuroraMenuScreen extends Screen {
 		openEase = 1.0F - (1.0F - open) * (1.0F - open) * (1.0F - open) * (1.0F - open) * (1.0F - open);
 		layout();
 
-		for (int index = 0; index < TAB_COUNT; index++) {
-			tabPress[index] = Math.max(0.0F, tabPress[index] - delta * 4.5F);
-		}
-
-		updatePill(delta);
-		drawBackdrop(graphics);
-		drawPanel(graphics);
+		graphics.fill(0, 0, width, height, MenuTheme.WINDOW_VEIL);
+		drawWindow(graphics);
 		drawHeader(graphics);
-		drawRail(graphics, mouseX, mouseY);
+		drawTabs(graphics, mouseX, mouseY);
 		drawContent(graphics, mouseX, mouseY, delta);
 		drawFooter(graphics, mouseX, mouseY, delta);
 
@@ -493,132 +596,94 @@ public final class AuroraMenuScreen extends Screen {
 		}
 	}
 
-	private void updatePill(float delta) {
-		if (pillY < 0.0F || open < 1.0F) {
-			// While the sheet is dropping, the rail moves every frame; snapping the
-			// pill avoids a spring that visibly trails the tab it belongs to.
-			pillY = pillTarget;
-			pillVelocity = 0.0F;
-			return;
-		}
+	private void drawWindow(GuiGraphics graphics) {
+		Draw.roundedRect(graphics, panelX + 2, panelY + 4, panelWidth, panelHeight,
+			MenuTheme.RADIUS_WINDOW, MenuTheme.WINDOW_SHADOW);
+		Draw.roundedRect(graphics, panelX, panelY, panelWidth, panelHeight,
+			MenuTheme.RADIUS_WINDOW, MenuTheme.WINDOW_BORDER);
+		Draw.roundedGradient(graphics, panelX + 1, panelY + 1, panelWidth - 2, panelHeight - 2,
+			MenuTheme.RADIUS_WINDOW - 1, MenuTheme.WINDOW_TOP, MenuTheme.WINDOW_BOTTOM);
 
-		pillVelocity += (pillTarget - pillY) * 260.0F * delta;
-		pillVelocity *= (float) Math.exp(-18.0F * delta);
-		pillY += pillVelocity * delta;
-	}
+		int dividerY = panelY + headerHeight;
+		graphics.fill(panelX + 1, dividerY, panelX + panelWidth - 1, dividerY + 1, MenuTheme.WINDOW_DIVIDER);
 
-	private void drawBackdrop(GuiGraphics graphics) {
-		int alpha = (int) (0x9C * openEase);
-		graphics.fillGradient(0, 0, width, height, Draw.alpha(MenuTheme.BACKDROP_TOP, alpha),
-			Draw.alpha(MenuTheme.BACKDROP_BOTTOM, alpha));
-	}
-
-	private void drawPanel(GuiGraphics graphics) {
-		// One soft shadow pass keeps the white sheet separated from a bright sky.
-		Draw.roundedRect(graphics, panelX - 2, panelY + 5, panelW + 4, panelH + 2, MenuTheme.RADIUS_PANEL + 2,
-			0x14000000);
-		Draw.roundedRect(graphics, panelX, panelY, panelW, panelH, MenuTheme.RADIUS_PANEL,
-			MenuTheme.PANEL_BORDER);
-		Draw.roundedGradient(graphics, panelX + 1, panelY + 1, panelW - 2, panelH - 2,
-			MenuTheme.RADIUS_PANEL - 1, MenuTheme.PANEL_TOP, MenuTheme.PANEL_BOTTOM);
+		int footerY = panelY + panelHeight - footerHeight;
+		graphics.fill(panelX + 1, footerY, panelX + panelWidth - 1, footerY + 1, MenuTheme.WINDOW_DIVIDER);
+		graphics.fill(panelX + sidebarWidth, dividerY, panelX + sidebarWidth + 1, footerY,
+			MenuTheme.WINDOW_DIVIDER);
 	}
 
 	private void drawHeader(GuiGraphics graphics) {
-		Font regular = MenuFont.regular();
-		Font bold = MenuFont.bold();
+		Font font = MenuFont.regular();
+		int markSize = Math.min(20, headerHeight - 16);
+		int markY = panelY + (headerHeight - markSize) / 2;
 
-		Logo.render(graphics, panelX + 20, panelY + 10, 24);
-		Draw.spacedString(graphics, bold, titleGlyphs, panelX + 54, panelY + 11, MenuTheme.TEXT, 2, false);
-		Draw.spacedString(graphics, regular, subtitleGlyphs, panelX + 54, panelY + 25, MenuTheme.MUTED, 1, false);
+		Logo.render(graphics, panelX + 16, markY, markSize);
+		Draw.spacedString(graphics, MenuFont.bold(), titleGlyphs, panelX + 16 + markSize + 8,
+			panelY + (headerHeight - MenuFont.bold().lineHeight) / 2, MenuTheme.TEXT_ON_DARK, 2, false);
 
-		graphics.fill(panelX + 16, panelY + HEADER_HEIGHT - 1, panelX + panelW - 16,
-			panelY + HEADER_HEIGHT, MenuTheme.HAIRLINE);
+		int hintWidth = font.width("ESC");
+		graphics.drawString(font, "ESC", panelX + panelWidth - 16 - hintWidth,
+			panelY + (headerHeight - font.lineHeight) / 2, MenuTheme.MUTED, false);
 	}
 
-	private void drawRail(GuiGraphics graphics, int mouseX, int mouseY) {
+	private void drawTabs(GuiGraphics graphics, int mouseX, int mouseY) {
 		Font font = MenuFont.regular();
-		int pillX = railX;
-		int pillW = RAIL_WIDTH;
-		int pillHeight = tabHeight;
 
-		Draw.roundedRect(graphics, pillX, (int) pillY, pillW, pillHeight, pillHeight / 2, MenuTheme.SELECTED);
+		for (int index = 0; index < tabs.size(); index++) {
+			Tab tab = tabs.get(index);
+			boolean active = index == activeTab;
+			boolean hovered = mouseX >= tab.x && mouseX < tab.x + tab.width
+				&& mouseY >= tab.y && mouseY < tab.y + tab.height;
 
-		for (int index = 0; index < TAB_COUNT; index++) {
-			int tabY = tabStartY + index * (tabHeight + TAB_GAP);
-			boolean active = index == selectedTab;
-			boolean hovered = isOverTab(mouseX, mouseY, index);
-
-			if (hovered && !active) {
-				Draw.roundedRect(graphics, pillX + 1, tabY + 1, pillW - 2, tabHeight - 2,
-					(tabHeight - 2) / 2, MenuTheme.ENABLED);
+			if (active) {
+				Draw.roundedRect(graphics, tab.x, tab.y, tab.width, tab.height, 12, MenuTheme.PANEL_TOP);
+			} else if (hovered) {
+				Draw.roundedRect(graphics, tab.x, tab.y, tab.width, tab.height, 12, MenuTheme.TAB_HOVER);
 			}
 
-			int iconColor = active ? MenuTheme.TEXT_ON_DARK : hovered ? MenuTheme.TEXT : MenuTheme.MUTED;
-			float press = tabPress[index];
-			float scale = 1.0F + 0.18F * (float) Math.sin(Math.PI * Math.min(1.0F, press));
-			int iconX = railX + 14;
-			int iconY = tabY + (tabHeight - 14) / 2;
-
-			graphics.pose().pushMatrix();
-			graphics.pose().translate(iconX + 7, iconY + 7);
-			graphics.pose().scale(scale, scale);
-			graphics.pose().translate(-7, -7);
-			TAB_ICONS[index].render(graphics, 0, 0, 14, iconColor);
-			graphics.pose().popMatrix();
-
-			graphics.drawString(font, tabLabels[index], railX + 34, Draw.textY(font, tabY, tabHeight),
-				active ? MenuTheme.TEXT_ON_DARK : hovered ? MenuTheme.TEXT : MenuTheme.MUTED, false);
+			int color = active ? MenuTheme.TEXT : hovered ? MenuTheme.TEXT_ON_DARK : MenuTheme.TAB_TEXT;
+			String label = Draw.trim(font, tab.label, tab.width - 24);
+			graphics.drawString(font, label, tab.x + 12,
+				tab.y + (tab.height - font.lineHeight) / 2, color, false);
 		}
-
-		graphics.fill(railX - 10, contentY, railX - 9, contentY + contentH, MenuTheme.HAIRLINE);
 	}
 
 	private void drawContent(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		boolean inside = mouseX >= contentX && mouseX < contentX + contentW
-			&& mouseY >= contentY && mouseY < contentY + contentH;
-		int localMouseX = inside ? mouseX : -10_000;
-		int localMouseY = inside ? mouseY : -10_000;
+		Tab tab = tabs.get(activeTab);
+		int localMouseY = mouseX >= contentX && mouseX < contentX + contentWidth
+			&& mouseY >= contentY && mouseY < contentY + contentHeight ? mouseY : -10_000;
 
-		graphics.enableScissor(contentX, contentY, contentX + contentW, contentY + contentH);
+		graphics.enableScissor(contentX, contentY, contentX + contentWidth, contentY + contentHeight);
 
-		for (MenuWidget row : rows) {
-			if (row.y + row.height < contentY || row.y > contentY + contentH) {
+		for (MenuWidget widget : tab.widgets) {
+			if (widget.y + widget.height < contentY || widget.y > contentY + contentHeight) {
 				continue;
 			}
 
-			row.render(graphics, localMouseX, localMouseY, delta);
+			widget.render(graphics, mouseX, localMouseY, delta);
 		}
 
 		graphics.disableScissor();
-		drawScrollbar(graphics);
+		drawScrollbar(graphics, tab);
 	}
 
-	private void drawScrollbar(GuiGraphics graphics) {
-		float maxScroll = contentHeight - contentH;
-
-		if (maxScroll <= 0.0F) {
+	private void drawScrollbar(GuiGraphics graphics, Tab tab) {
+		if (tab.maxScroll <= 0.0F) {
 			return;
 		}
 
-		int barX = contentX + contentW;
-		int thumbHeight = Math.max(20, (int) (contentH * contentH / contentHeight));
-		int travel = contentH - thumbHeight;
-		int thumbY = contentY + (int) (travel * (scroll[selectedTab] / maxScroll));
+		int trackX = contentX + contentWidth + 5;
+		int thumbHeight = Math.max(20, (int) (contentHeight * (float) contentHeight
+			/ (contentHeight + tab.maxScroll)));
+		int travel = Math.max(0, contentHeight - thumbHeight);
+		int thumbY = contentY + (int) (travel * (tab.scroll / tab.maxScroll));
 
-		graphics.fill(barX, contentY, barX + 2, contentY + contentH, MenuTheme.HAIRLINE);
-		Draw.roundedRect(graphics, barX, thumbY, 3, thumbHeight, 2, MenuTheme.ACCENT);
+		graphics.fill(trackX, contentY, trackX + 2, contentY + contentHeight, MenuTheme.SCROLL_TRACK);
+		Draw.roundedRect(graphics, trackX, thumbY, 2, thumbHeight, 1, MenuTheme.SCROLL_THUMB);
 	}
 
 	private void drawFooter(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-		int dividerY = panelY + panelH - FOOTER_HEIGHT;
-		graphics.fill(panelX + 16, dividerY, panelX + panelW - 16, dividerY + 1, MenuTheme.HAIRLINE);
-		Font font = MenuFont.regular();
-		int textSpace = resetButton.x - (panelX + 20) - 12;
-
-		if (Draw.spacedWidth(font, autosaveGlyphs, 1) <= textSpace) {
-			Draw.spacedString(graphics, font, autosaveGlyphs, panelX + 20, dividerY + 11, MenuTheme.DIM, 1, false);
-		}
-
 		resetButton.render(graphics, mouseX, mouseY, delta);
 		doneButton.render(graphics, mouseX, mouseY, delta);
 	}
@@ -633,32 +698,36 @@ public final class AuroraMenuScreen extends Screen {
 			return picker.mouseClicked(mouseX, mouseY, button);
 		}
 
-		if (doneButton.mouseClicked(mouseX, mouseY, button)) {
-			return true;
-		}
+		if (button == 0) {
+			for (int index = 0; index < tabs.size(); index++) {
+				Tab tab = tabs.get(index);
 
-		if (resetButton.mouseClicked(mouseX, mouseY, button)) {
-			return true;
-		}
-
-		int tab = tabAt(mouseX, mouseY);
-
-		if (tab >= 0) {
-			if (tab != selectedTab) {
-				selectedTab = tab;
-				tabPress[tab] = 1.0F;
-				rebuildRows();
-				UiSound.click();
+				if (mouseX >= tab.x && mouseX < tab.x + tab.width
+					&& mouseY >= tab.y && mouseY < tab.y + tab.height) {
+					activeTab = index;
+					UiSound.click();
+					return true;
+				}
 			}
 
-			return true;
-		}
+			if (resetButton.mouseClicked(mouseX, mouseY, button)) {
+				return true;
+			}
 
-		if (mouseX >= contentX && mouseX < contentX + contentW
-			&& mouseY >= contentY && mouseY < contentY + contentH) {
-			for (MenuWidget row : rows) {
-				if (row.mouseClicked(mouseX, mouseY, button)) {
-					return true;
+			if (doneButton.mouseClicked(mouseX, mouseY, button)) {
+				return true;
+			}
+
+			if (mouseX >= contentX && mouseX < contentX + contentWidth
+				&& mouseY >= contentY && mouseY < contentY + contentHeight) {
+				for (MenuWidget widget : tabs.get(activeTab).widgets) {
+					if (widget.y + widget.height < contentY || widget.y > contentY + contentHeight) {
+						continue;
+					}
+
+					if (widget.mouseClicked(mouseX, mouseY, button)) {
+						return true;
+					}
 				}
 			}
 		}
@@ -673,8 +742,8 @@ public final class AuroraMenuScreen extends Screen {
 			return true;
 		}
 
-		for (MenuWidget row : rows) {
-			row.mouseDragged(mouseX, mouseY);
+		for (MenuWidget widget : tabs.get(activeTab).widgets) {
+			widget.mouseDragged(mouseX, mouseY);
 		}
 
 		return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
@@ -686,8 +755,8 @@ public final class AuroraMenuScreen extends Screen {
 			picker.mouseReleased(mouseX, mouseY);
 		}
 
-		for (MenuWidget row : rows) {
-			row.mouseReleased(mouseX, mouseY);
+		for (MenuWidget widget : tabs.get(activeTab).widgets) {
+			widget.mouseReleased(mouseX, mouseY);
 		}
 
 		return super.mouseReleased(mouseX, mouseY, button);
@@ -699,11 +768,12 @@ public final class AuroraMenuScreen extends Screen {
 			return true;
 		}
 
-		if (mouseX >= contentX && mouseX < contentX + contentW
-			&& mouseY >= contentY && mouseY < contentY + contentH) {
-			float maxScroll = Math.max(0.0F, contentHeight - contentH + 6.0F);
-			scroll[selectedTab] = Math.max(0.0F,
-				Math.min(maxScroll, scroll[selectedTab] - (float) scrollY * 26.0F));
+		layout();
+		Tab tab = tabs.get(activeTab);
+
+		if (tab.maxScroll > 0.0F && mouseX >= contentX && mouseX < contentX + contentWidth
+			&& mouseY >= contentY && mouseY < contentY + contentHeight) {
+			tab.scroll = Math.max(0.0F, Math.min(tab.maxScroll, tab.scroll - (float) scrollY * 30.0F));
 			return true;
 		}
 
@@ -723,50 +793,7 @@ public final class AuroraMenuScreen extends Screen {
 			return true;
 		}
 
-		if (keyCode == GLFW.GLFW_KEY_RIGHT) {
-			selectTab((selectedTab + 1) % TAB_COUNT);
-			return true;
-		}
-
-		if (keyCode == GLFW.GLFW_KEY_LEFT) {
-			selectTab((selectedTab + TAB_COUNT - 1) % TAB_COUNT);
-			return true;
-		}
-
 		return super.keyPressed(keyCode, scanCode, modifiers);
-	}
-
-	private void selectTab(int tab) {
-		if (tab == selectedTab) {
-			return;
-		}
-
-		selectedTab = tab;
-		tabPress[tab] = 1.0F;
-		rebuildRows();
-		UiSound.click();
-	}
-
-	private int tabAt(double mouseX, double mouseY) {
-		if (mouseX < railX || mouseX >= railX + RAIL_WIDTH) {
-			return -1;
-		}
-
-		for (int index = 0; index < TAB_COUNT; index++) {
-			int tabY = tabStartY + index * (tabHeight + TAB_GAP);
-
-			if (mouseY >= tabY && mouseY < tabY + tabHeight) {
-				return index;
-			}
-		}
-
-		return -1;
-	}
-
-	private boolean isOverTab(double mouseX, double mouseY, int index) {
-		int tabY = tabStartY + index * (tabHeight + TAB_GAP);
-		return mouseX >= railX && mouseX < railX + RAIL_WIDTH
-			&& mouseY >= tabY && mouseY < tabY + tabHeight;
 	}
 
 	@Override
@@ -784,5 +811,95 @@ public final class AuroraMenuScreen extends Screen {
 		// Keeping the world ticking would let mobs hit a player who cannot move,
 		// which is a gameplay change Aurora must not make.
 		return true;
+	}
+
+	// ---------------------------------------------------------------- types
+
+	private static final class Tab {
+		private final String label;
+		private final List<MenuWidget> widgets = new ArrayList<>();
+		private float contentHeight;
+		private float scroll;
+		private float maxScroll;
+		private int x;
+		private int y;
+		private int width;
+		private int height;
+
+		private Tab(String labelKey) {
+			this.label = Component.translatable(labelKey).getString();
+		}
+	}
+
+	private final class TabBuilder {
+		private final Tab tab;
+		private float cursor;
+
+		private TabBuilder(String labelKey) {
+			this.tab = new Tab(labelKey);
+			tabs.add(this.tab);
+		}
+
+		private TabBuilder feature(String labelKey, String featureId) {
+			return toggle(labelKey,
+				() -> aurora.features().isEnabled(featureId),
+				value -> aurora.features().setEnabled(featureId, value));
+		}
+
+		private TabBuilder toggle(String labelKey, BooleanSupplier getter, Consumer<Boolean> setter) {
+			return add(new ToggleRow(labelKey, getter, setter), ROW_HEIGHT);
+		}
+
+		private <T> TabBuilder choice(String labelKey, List<ChoiceRow.Choice<T>> choices,
+				Supplier<T> getter, Consumer<T> setter) {
+			return add(new ChoiceRow<>(labelKey, choices, getter, setter), CHOICE_HEIGHT);
+		}
+
+		private TabBuilder color(String labelKey, IntSupplier getter, IntConsumer setter) {
+			return add(new ColorRow(labelKey, getter, setter, AuroraMenuScreen.this::openPicker), ROW_HEIGHT);
+		}
+
+		private TabBuilder slider(String labelKey, double minimum, double maximum, double step,
+				DoubleSupplier getter, DoubleConsumer setter, Function<Double, String> format) {
+			return add(new SliderRow(labelKey, minimum, maximum, step, getter, setter, format),
+				SLIDER_HEIGHT);
+		}
+
+		private TabBuilder info(String labelKey, String value) {
+			return add(new InfoRow(labelKey, value), INFO_HEIGHT);
+		}
+
+		private TabBuilder subheader(String labelKey) {
+			return add(new SubheaderRow(labelKey), SUBHEADER_HEIGHT);
+		}
+
+		private TabBuilder chipPair(ChipToggle left, ChipToggle right) {
+			left.setBaseY(cursor);
+			left.setBaseHeight(CHIP_HEIGHT);
+			left.setBaseBox(0.0F, right == null ? 1.0F : CHIP_WIDTH);
+			tab.widgets.add(left);
+
+			if (right != null) {
+				right.setBaseY(cursor);
+				right.setBaseHeight(CHIP_HEIGHT);
+				right.setBaseBox(CHIP_OFFSET, CHIP_WIDTH);
+				tab.widgets.add(right);
+			}
+
+			cursor += CHIP_HEIGHT + ROW_GAP;
+			return this;
+		}
+
+		private TabBuilder add(MenuWidget widget, int height) {
+			widget.setBaseY(cursor);
+			widget.setBaseHeight(height);
+			tab.widgets.add(widget);
+			cursor += height + ROW_GAP;
+			return this;
+		}
+
+		private void finish() {
+			tab.contentHeight = Math.max(0.0F, cursor - ROW_GAP);
+		}
 	}
 }

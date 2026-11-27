@@ -25,13 +25,13 @@ public final class MenuButton extends MenuWidget {
 
 		if (primary) {
 			Draw.roundedRect(graphics, x, y, width, height, height / 2,
-				Draw.mix(MenuTheme.ACCENT, MenuTheme.ACCENT_LIGHT, hover));
+				Draw.mix(MenuTheme.PANEL_TOP, MenuTheme.ENABLED, hover));
 		} else {
 			Draw.outlined(graphics, x, y, width, height, height / 2,
 				Draw.mix(MenuTheme.SURFACE, MenuTheme.ENABLED, hover), MenuTheme.PANEL_BORDER);
 		}
 
-		int color = primary ? MenuTheme.TEXT_ON_DARK : Draw.mix(MenuTheme.TEXT_SOFT, MenuTheme.TEXT, hover);
+		int color = primary ? MenuTheme.TEXT : Draw.mix(MenuTheme.TEXT_SOFT, MenuTheme.TEXT, hover);
 		graphics.drawString(font, label, x + (width - font.width(label)) / 2, Draw.textY(font, y, height), color,
 			false);
 	}

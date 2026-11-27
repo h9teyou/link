@@ -6,12 +6,20 @@ import dev.aurora.client.camera.CameraService;
 import dev.aurora.client.camera.HurtCamFeature;
 import dev.aurora.client.camera.NoBobFeature;
 import dev.aurora.client.camera.ZoomFeature;
+import dev.aurora.client.config.AuroraConfig;
 import dev.aurora.client.config.ConfigManager;
+import dev.aurora.client.feature.FeatureCategory;
+import dev.aurora.client.feature.FeatureIds;
 import dev.aurora.client.feature.FeatureManager;
+import dev.aurora.client.feature.SimpleFeature;
+import dev.aurora.client.hud.ArmorHudFeature;
 import dev.aurora.client.hud.CrosshairFeature;
+import dev.aurora.client.hud.DeathCoordsFeature;
+import dev.aurora.client.hud.EffectsHudFeature;
 import dev.aurora.client.hud.HitMarkerFeature;
 import dev.aurora.client.hud.HudManager;
 import dev.aurora.client.hud.HudVisibilityFeature;
+import dev.aurora.client.hud.WatermarkFeature;
 import dev.aurora.client.ui.menu.AuroraMenuScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -58,6 +66,16 @@ public final class AuroraClient implements ClientModInitializer {
 		return instance == null ? null : instance.hitMarker;
 	}
 
+	/** Safe accessor for mixins and HUD layers. */
+	public static boolean isFeatureEnabled(String id) {
+		return instance != null && instance.featureManager.isEnabled(id);
+	}
+
+	/** Safe accessor for mixins; {@code null} before the client initializes. */
+	public static AuroraConfig configOrNull() {
+		return instance == null ? null : instance.configManager.config();
+	}
+
 	public ConfigManager configManager() {
 		return configManager;
 	}
@@ -86,6 +104,12 @@ public final class AuroraClient implements ClientModInitializer {
 		featureManager.register(new NoBobFeature(cameraService));
 		featureManager.register(new HurtCamFeature(cameraService));
 
+		registerVisualFeatures();
+		featureManager.register(new WatermarkFeature());
+		featureManager.register(new EffectsHudFeature());
+		featureManager.register(new ArmorHudFeature());
+		featureManager.register(new DeathCoordsFeature());
+
 		HudManager.install(this);
 
 		openConfigKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
@@ -105,6 +129,7 @@ public final class AuroraClient implements ClientModInitializer {
 		zoom.setKey(zoomKey);
 
 		ClientTickEvents.END_CLIENT_TICK.register(this::onEndClientTick);
+
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> cameraService.reset());
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> configManager.flush());
 
@@ -113,6 +138,27 @@ public final class AuroraClient implements ClientModInitializer {
 			featureManager.all().size(),
 			configManager.path()
 		);
+	}
+
+	/**
+	 * Registers the visual features whose behaviour lives in a mixin.
+	 *
+	 * <p>They are plain flags, but each one still gets a named entry so the
+	 * config map, the menu and the mixin all refer to the same id.</p>
+	 */
+	private void registerVisualFeatures() {
+		featureManager.register(new SimpleFeature(FeatureIds.TIME_CHANGER, FeatureCategory.WORLD, false));
+		featureManager.register(new SimpleFeature(FeatureIds.FULLBRIGHT, FeatureCategory.POST_PROCESSING, false));
+		featureManager.register(new SimpleFeature(FeatureIds.FOG, FeatureCategory.ATMOSPHERE, false));
+		featureManager.register(new SimpleFeature(FeatureIds.VIEW_MODEL, FeatureCategory.CAMERA, false));
+		featureManager.register(new SimpleFeature(FeatureIds.ASPECT_RATIO, FeatureCategory.CAMERA, false));
+		featureManager.register(new SimpleFeature(FeatureIds.PARTICLES, FeatureCategory.WORLD, false));
+		featureManager.register(new SimpleFeature(FeatureIds.STREAMER_MODE, FeatureCategory.HUD, false));
+		featureManager.register(new SimpleFeature(FeatureIds.REMOVE_FIRE, FeatureCategory.POST_PROCESSING, false));
+		featureManager.register(new SimpleFeature(FeatureIds.REMOVE_WATER, FeatureCategory.POST_PROCESSING, false));
+		featureManager.register(new SimpleFeature(FeatureIds.REMOVE_VIGNETTE, FeatureCategory.POST_PROCESSING, false));
+		featureManager.register(new SimpleFeature(FeatureIds.REMOVE_PUMPKIN, FeatureCategory.POST_PROCESSING, false));
+		featureManager.register(new SimpleFeature(FeatureIds.REMOVE_SCOREBOARD, FeatureCategory.HUD, false));
 	}
 
 	private void onEndClientTick(Minecraft client) {

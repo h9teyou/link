@@ -2,6 +2,7 @@ package dev.aurora.client.hud;
 
 import dev.aurora.Aurora;
 import dev.aurora.client.AuroraClient;
+import dev.aurora.client.feature.FeatureIds;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
@@ -25,6 +26,9 @@ public final class HudManager {
 		CrosshairFeature crosshair = client.features().get(CrosshairFeature.ID, CrosshairFeature.class);
 		HitMarkerFeature hitMarker = client.features().get(HitMarkerFeature.ID, HitMarkerFeature.class);
 		HudVisibilityFeature visibility = client.features().get(HudVisibilityFeature.ID, HudVisibilityFeature.class);
+		WatermarkFeature watermark = client.features().get(WatermarkFeature.ID, WatermarkFeature.class);
+		EffectsHudFeature effects = client.features().get(EffectsHudFeature.ID, EffectsHudFeature.class);
+		ArmorHudFeature armor = client.features().get(ArmorHudFeature.ID, ArmorHudFeature.class);
 
 		HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (context, tickCounter) -> {
 			if (crosshair.isEnabled()) {
@@ -54,5 +58,34 @@ public final class HudManager {
 				}
 			});
 		}
+
+		// The scoreboard is a full HUD element of its own, so it can be hidden
+		// through the same registry instead of a Gui mixin.
+		HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, original -> (context, tickCounter) -> {
+			if (!client.features().isEnabled(FeatureIds.REMOVE_SCOREBOARD)) {
+				original.render(context, tickCounter);
+			}
+		});
+
+		HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT, Aurora.id("watermark"),
+			(context, tickCounter) -> {
+				if (watermark.isEnabled()) {
+					watermark.render(context);
+				}
+			});
+
+		HudElementRegistry.attachElementAfter(VanillaHudElements.STATUS_EFFECTS, Aurora.id("effects_hud"),
+			(context, tickCounter) -> {
+				if (effects.isEnabled()) {
+					effects.render(context, Minecraft.getInstance().getWindow().getGuiScaledWidth());
+				}
+			});
+
+		HudElementRegistry.attachElementAfter(VanillaHudElements.ARMOR_BAR, Aurora.id("armor_hud"),
+			(context, tickCounter) -> {
+				if (armor.isEnabled()) {
+					armor.render(context);
+				}
+			});
 	}
 }

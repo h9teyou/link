@@ -1,6 +1,7 @@
 # 0004 — Reference parity roadmap (Nursultan 1.21.11 → Aurora 1.21.8)
 
-- **Status:** Proposed
+- **Status:** Stage 0 and stage 1 implemented in `feat/white-menu`; later stages
+  proposed
 - **Date:** 2026-11-27
 - **Depends on:** `0001-architecture.md`, `0003-menu-ui.md`
 - **Reference:** `references/nursultan` (decompiled 1.21.11 client)
@@ -44,49 +45,57 @@ different player, it is not a visual feature.
 
 ## Stages
 
-### Stage 0 — White menu (this branch)
+### Stage 0 — Menu shell (done)
 
-- Warm off-white sheet, charcoal ink, no hue accent.
-- Entry animation: the sheet drops from above the viewport over 340 ms.
-- Every row, chip and button is a pill; hover turns graphite, enabled sits on
-  soft grey.
-- Keep the compact 560×384 panel and the right-hand tab rail.
+- Centred graphite window capped at 640×440 over a lightly blurred world, six
+  tabs on a left rail, one scrollable content column, Reset/Done footer.
+- Own typeface, pill rows, flat controls, no vanilla furniture.
 - Acceptance: GUI scale 1–4, windowed and fullscreen, vanilla and Sodium/Iris.
 
-### Stage 1 — HUD editor
+### Stage 1 — Visual parity (done)
+
+Fair-play modules taken from the reference catalogue, each re-implemented for
+1.21.8 and gated by a feature flag:
+
+- **World:** time of day preset, fullbright, fog colour and density.
+- **Camera:** view-model offset and scale, aspect ratio presets plus a custom
+  value.
+- **Particles:** density multiplier.
+- **Removals:** fire overlay, water overlay, vignette, pumpkin overlay,
+  scoreboard.
+- **HUD modules:** watermark, active effects, armour durability, death
+  coordinates.
+- **Privacy:** streamer mode hides nametags.
+
+Excluded on purpose: aim assist, attack aura, chest stealer, scaffold, tracers,
+ESP/block ESP, freecam, reach or movement changes, custom capes, shaders, sky
+customisation, jump/kill effects, item release, shulker preview, projectile
+arrows. The reference implementations of those are documentation only.
+
+### Stage 2 — HUD editor
 
 - Drag HUD elements with the mouse, snap to a safe area, per-element scale.
 - Reuse the existing `HudElementRegistry` layers; no new mixins if the registry
   can express the offset.
 - Persist positions in `AuroraConfig` with validation clamps.
-- Reference idea: a dedicated editor mode instead of editing coordinates in a
-  list.
 
-### Stage 2 — Crosshair and hit feedback
+### Stage 3 — Crosshair and hit feedback polish
 
-- Expand the crosshair renderer: per-style gap, thickness, outline, dot,
-  opacity, dynamic hide while a container is open.
-- Hit marker: duration, size, colour, optional damage-scaled flash.
+- Per-style dot, opacity, and dynamic hide while a container is open.
+- Hit marker: optional damage-scaled flash.
 - All drawing stays in `CrosshairRenderer` with a cached mask.
-
-### Stage 3 — Camera and motion
-
-- Zoom: smooth in/out, adjustable sensitivity, optional scroll-wheel zoom.
-- No-bob and hurt cam already exist; add independent strength sliders and a
-  “restore on world unload” test.
-- View-model and swing animation: hand-only transforms, disabled when a shader
-  pack or another view-model mod is active.
 
 ### Stage 4 — Atmosphere (Iris-aware)
 
-- Fog density/colour presets and sky tint, isolated in `atmosphere/`.
+- Sky tint and fog presets beyond the current colour/density pair, isolated in
+  `atmosphere/`.
 - Detect Iris/Sodium and yield instead of assuming a vanilla render path.
 - Data-driven presets, an off switch and a quality tier.
 
 ### Stage 5 — Polish
 
 - Notification toasts for feature changes (optional, off by default).
-- Streamer mode: hide server address and player names in Aurora UI.
+- Streamer mode extended to the server address in Aurora UI.
 - Config export/import as a single JSON file.
 
 ## Performance budget

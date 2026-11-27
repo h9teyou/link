@@ -16,12 +16,14 @@ import java.util.Map;
  * starts lying to its user.</p>
  */
 public final class AuroraConfig {
-	public static final int CURRENT_SCHEMA = 2;
+	public static final int CURRENT_SCHEMA = 3;
 
 	public int schemaVersion = CURRENT_SCHEMA;
 	public Hud hud = new Hud();
 	public Camera camera = new Camera();
 	public HudVisibility hudVisibility = new HudVisibility();
+	public Visuals visuals = new Visuals();
+	public HudModules hudModules = new HudModules();
 	public Map<String, Boolean> features = new LinkedHashMap<>();
 
 	public static final class Hud {
@@ -63,6 +65,43 @@ public final class AuroraConfig {
 		public boolean heldItemTooltip = true;
 	}
 
+	/**
+	 * Parameters for the world, screen and hand rendering features. None of the
+	 * fields here enables anything: the matching id lives in {@link #features}.
+	 */
+	public static final class Visuals {
+		public TimePreset timePreset = TimePreset.DAY;
+		/** 0–23999, used when {@link #timePreset} is {@link TimePreset#CUSTOM}. */
+		public int customTime = 6000;
+		/** 1.0–10.0; divided by ten before it reaches the lightmap. */
+		public double gamma = 5.0D;
+		public int fogColor = 0xFFA8C4E8;
+		/** Multiplier of the vanilla fog band; 0 disables it, 2 doubles it. */
+		public double fogDensity = 1.0D;
+		/** 0.0–1.0; particles above the threshold are skipped. */
+		public double particleMultiplier = 1.0D;
+		public AspectRatioPreset aspectRatio = AspectRatioPreset.VANILLA;
+		public double customAspect = 1.7777778D;
+		public float rightHandX;
+		public float rightHandY;
+		public float rightHandZ;
+		public float rightScale = 1.0F;
+		public float leftHandX;
+		public float leftHandY;
+		public float leftHandZ;
+		public float leftScale = 1.0F;
+	}
+
+	/** Parameters for the optional Aurora HUD modules. */
+	public static final class HudModules {
+		public int watermarkColor = 0xFFFFFFFF;
+		public boolean watermarkShowVersion = true;
+		public int effectsColor = 0xFFFFFFFF;
+		public boolean effectsShowDuration = true;
+		public int armorColor = 0xFFFFFFFF;
+		public boolean armorShowPercentage = true;
+	}
+
 	public enum CrosshairStyle {
 		CROSS,
 		CROSS_DOT,
@@ -73,5 +112,44 @@ public final class AuroraConfig {
 		TRIANGLE,
 		ARROW,
 		STAR
+	}
+
+	public enum TimePreset {
+		DAWN(23000),
+		MORNING(1000),
+		DAY(6000),
+		EVENING(12000),
+		SUNSET(13000),
+		NIGHT(18000),
+		CUSTOM(-1);
+
+		private final int time;
+
+		TimePreset(int time) {
+			this.time = time;
+		}
+
+		public int resolve(int customTime) {
+			return this == CUSTOM ? customTime : time;
+		}
+	}
+
+	public enum AspectRatioPreset {
+		VANILLA(0.0F),
+		RATIO_16_9(16.0F / 9.0F),
+		RATIO_16_10(16.0F / 10.0F),
+		RATIO_21_9(21.0F / 9.0F),
+		RATIO_4_3(4.0F / 3.0F),
+		CUSTOM(-1.0F);
+
+		private final float aspect;
+
+		AspectRatioPreset(float aspect) {
+			this.aspect = aspect;
+		}
+
+		public float resolve(double customAspect) {
+			return this == CUSTOM ? (float) customAspect : aspect;
+		}
 	}
 }

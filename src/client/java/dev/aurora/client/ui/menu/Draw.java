@@ -8,11 +8,33 @@ import net.minecraft.client.gui.GuiGraphics;
  *
  * <p>Everything is built from {@code fill} and {@code fillGradient} spans, so a
  * frame allocates nothing and needs no textures or shaders. Rounded corners are
- * computed from a circle per row; the cost is one fill per row of the corner
- * radius, which is negligible for the handful of surfaces we draw.</p>
+ * baked into a static inset table and drawn as one band per distinct inset, so
+ * a corner costs a handful of quads instead of one per pixel row.</p>
  */
 public final class Draw {
+	/** Largest radius covered by the inset table; larger radii are clamped. */
+	private static final int MAX_RADIUS = 32;
+
+	/** {@code INSETS[r][row]} is the horizontal inset of corner row {@code row}. */
+	private static final int[][] INSETS = buildInsets();
+
 	private Draw() {
+	}
+
+	private static int[][] buildInsets() {
+		int[][] table = new int[MAX_RADIUS + 1][];
+
+		for (int radius = 1; radius <= MAX_RADIUS; radius++) {
+			int[] rows = new int[radius];
+
+			for (int row = 0; row < radius; row++) {
+				rows[row] = cornerInset(radius, row);
+			}
+
+			table[radius] = rows;
+		}
+
+		return table;
 	}
 
 	public static int argb(int alpha, int red, int green, int blue) {
@@ -49,21 +71,30 @@ public final class Draw {
 			return;
 		}
 
-		int r = Math.min(radius, Math.min(width / 2, height / 2));
+		int r = Math.min(Math.min(radius, MAX_RADIUS), Math.min(width / 2, height / 2));
 
 		if (r <= 0) {
 			graphics.fill(x, y, x + width, y + height, color);
 			return;
 		}
 
-		graphics.fill(x + r, y, x + width - r, y + height, color);
+		// One band per distinct inset, narrowest first, so each wider band paints
+		// over the sides of the previous one. A 15 px radius costs 9 quads.
+		int[] insets = INSETS[r];
+		int previous = -1;
 
 		for (int row = 0; row < r; row++) {
-			int inset = cornerInset(r, row);
-			graphics.fill(x + inset, y + row, x + width - inset, y + row + 1, color);
-			int bottom = y + height - row - 1;
-			graphics.fill(x + inset, bottom, x + width - inset, bottom + 1, color);
+			int inset = insets[row];
+
+			if (inset == previous) {
+				continue;
+			}
+
+			previous = inset;
+			graphics.fill(x + inset, y + row, x + width - inset, y + height - row, color);
 		}
+
+		graphics.fill(x, y + r, x + width, y + height - r, color);
 	}
 
 	/** Filled surface with a 1 px border, the base shape of every control. */
@@ -160,20 +191,6 @@ public final class Draw {
 			graphics.drawString(font, glyph, cursor, y, color, shadow);
 			cursor += font.width(glyph) + spacing;
 		}
-	}
-
-	public static int spacedWidth(Font font, String[] glyphs, int spacing) {
-		if (glyphs.length == 0) {
-			return 0;
-		}
-
-		int width = 0;
-
-		for (String glyph : glyphs) {
-			width += font.width(glyph) + spacing;
-		}
-
-		return width - spacing;
 	}
 
 	/** Draws the string trimmed to {@code maxWidth}, with an ellipsis when cut. */

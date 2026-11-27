@@ -9,9 +9,9 @@ import java.util.function.Consumer;
 
 /** Label plus a pill switch; the whole row is clickable. */
 public final class ToggleRow extends MenuWidget {
-	private static final int SWITCH_WIDTH = 32;
-	private static final int SWITCH_HEIGHT = 18;
-	private static final int KNOB = 14;
+	private static final int SWITCH_WIDTH = 30;
+	private static final int SWITCH_HEIGHT = 17;
+	private static final int KNOB = 13;
 
 	private final String label;
 	private final BooleanSupplier getter;
@@ -40,8 +40,8 @@ public final class ToggleRow extends MenuWidget {
 		}
 
 		int textColor = hovered ? MenuTheme.TEXT_ON_DARK : interactive() ? MenuTheme.TEXT : MenuTheme.DIM;
-		String shownLabel = Draw.trim(font, label, width - SWITCH_WIDTH - 30);
-		graphics.drawString(font, shownLabel, x + 12, Draw.textY(font, y, height), textColor, false);
+		String shownLabel = Draw.trim(font, label, width - SWITCH_WIDTH - 24);
+		graphics.drawString(font, shownLabel, x + 10, Draw.textY(font, y, height), textColor, false);
 
 		float target = on ? 1.0F : 0.0F;
 
@@ -51,7 +51,7 @@ public final class ToggleRow extends MenuWidget {
 			knob += (target - knob) * Math.min(1.0F, deltaSeconds * 18.0F);
 		}
 
-		int trackX = x + width - SWITCH_WIDTH - 12;
+		int trackX = x + width - SWITCH_WIDTH - 10;
 		int trackY = y + (height - SWITCH_HEIGHT) / 2;
 		int trackColor = on ? MenuTheme.TRACK_ON : MenuTheme.TRACK;
 

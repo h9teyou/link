@@ -3,9 +3,18 @@
 	"package": "dev.aurora.client.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
+		"DimensionTypeMixin",
+		"EntityRendererMixin",
+		"FogRendererMixin",
 		"FontAccessor",
 		"GameRendererMixin",
-		"MultiPlayerGameModeMixin"
+		"GameRendererProjectionMixin",
+		"GuiMixin",
+		"ItemInHandRendererMixin",
+		"LightTextureMixin",
+		"MultiPlayerGameModeMixin",
+		"ParticleEngineMixin",
+		"ScreenEffectRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -67,13 +67,13 @@ public final class SliderRow extends MenuWidget {
 
 		int labelColor = dark ? MenuTheme.TEXT_ON_DARK : interactive() ? MenuTheme.TEXT : MenuTheme.DIM;
 		int valueColor = dark ? 0xFFD8D3CA : interactive() ? MenuTheme.TEXT_SOFT : MenuTheme.DIM;
-		String shownLabel = Draw.trim(font, label, width - 90);
-		graphics.drawString(font, shownLabel, x + 12, y + 5, labelColor, false);
-		graphics.drawString(font, shown, x + width - 12 - font.width(shown), y + 5, valueColor, false);
+		String shownLabel = Draw.trim(font, label, width - 70);
+		graphics.drawString(font, shownLabel, x + 10, y + 5, labelColor, false);
+		graphics.drawString(font, shown, x + width - 10 - font.width(shown), y + 5, valueColor, false);
 
-		int trackX = x + 12;
-		int trackY = y + height - 9;
-		int trackWidth = Math.max(1, width - 24);
+		int trackX = x + 10;
+		int trackY = y + height - 8;
+		int trackWidth = Math.max(1, width - 20);
 		int trackColor = dark ? 0xFF5C574F : interactive() ? MenuTheme.TRACK : Draw.alpha(MenuTheme.TRACK, 140);
 		Draw.roundedRect(graphics, trackX, trackY, trackWidth, TRACK_HEIGHT, TRACK_HEIGHT / 2, trackColor);
 
@@ -114,8 +114,8 @@ public final class SliderRow extends MenuWidget {
 	}
 
 	private void apply(double mouseX) {
-		int trackX = x + 12;
-		int trackWidth = Math.max(1, width - 24);
+		int trackX = x + 10;
+		int trackWidth = Math.max(1, width - 20);
 		double t = Math.max(0.0D, Math.min(1.0D, (mouseX - trackX) / trackWidth));
 		double raw = minimum + t * (maximum - minimum);
 		double snapped = step <= 0.0D ? raw : Math.round(raw / step) * step;

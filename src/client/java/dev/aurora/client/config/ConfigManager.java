@@ -223,6 +223,12 @@ public final class ConfigManager {
 		if (config.hudVisibility == null) {
 			config.hudVisibility = new AuroraConfig.HudVisibility();
 		}
+		if (config.visuals == null) {
+			config.visuals = new AuroraConfig.Visuals();
+		}
+		if (config.hudModules == null) {
+			config.hudModules = new AuroraConfig.HudModules();
+		}
 		if (config.features == null) {
 			config.features = new LinkedHashMap<>();
 		}
@@ -235,8 +241,28 @@ public final class ConfigManager {
 		config.camera.zoomFovMultiplier = clamp(config.camera.zoomFovMultiplier, 0.05D, 1.0D);
 		config.camera.damageTiltMultiplier = clamp(config.camera.damageTiltMultiplier, 0.0D, 1.0D);
 
+		config.visuals.customTime = clamp(config.visuals.customTime, 0, 23999);
+		config.visuals.gamma = clamp(config.visuals.gamma, 1.0D, 10.0D);
+		config.visuals.fogDensity = clamp(config.visuals.fogDensity, 0.0D, 2.0D);
+		config.visuals.particleMultiplier = clamp(config.visuals.particleMultiplier, 0.0D, 1.0D);
+		config.visuals.customAspect = clamp(config.visuals.customAspect, 0.5D, 3.0D);
+		config.visuals.rightHandX = clamp(config.visuals.rightHandX, -1.0F, 1.0F);
+		config.visuals.rightHandY = clamp(config.visuals.rightHandY, -1.0F, 1.0F);
+		config.visuals.rightHandZ = clamp(config.visuals.rightHandZ, -1.0F, 1.0F);
+		config.visuals.rightScale = clamp(config.visuals.rightScale, 0.1F, 2.0F);
+		config.visuals.leftHandX = clamp(config.visuals.leftHandX, -1.0F, 1.0F);
+		config.visuals.leftHandY = clamp(config.visuals.leftHandY, -1.0F, 1.0F);
+		config.visuals.leftHandZ = clamp(config.visuals.leftHandZ, -1.0F, 1.0F);
+		config.visuals.leftScale = clamp(config.visuals.leftScale, 0.1F, 2.0F);
+
 		if (config.hud.crosshairStyle == null) {
 			config.hud.crosshairStyle = AuroraConfig.CrosshairStyle.CROSS;
+		}
+		if (config.visuals.timePreset == null) {
+			config.visuals.timePreset = AuroraConfig.TimePreset.DAY;
+		}
+		if (config.visuals.aspectRatio == null) {
+			config.visuals.aspectRatio = AuroraConfig.AspectRatioPreset.VANILLA;
 		}
 	}
 
