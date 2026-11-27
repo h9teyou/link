@@ -146,7 +146,9 @@ root.
 
 ## Current status
 
-M0 foundation and M1 (0.2.0) are implemented: custom menu, nine crosshair
-shapes, hit marker, HUD visibility, zoom, no-bob, hurt cam. Build and CI are
-green. Next: manual matrix, tag `v0.2.0`, then M2 (atmosphere). See
+M0 foundation, M1 (0.2.0) and M1.5 (0.3.0) are implemented: centred graphite
+window menu, nine crosshair shapes, hit marker, HUD visibility, zoom, no-bob,
+hurt cam, time of day, fullbright, fog, view-model offsets, aspect ratio,
+particle density, streamer mode, five overlay removals and four HUD modules.
+Build is green. Next: manual matrix, tag `v0.3.0`, then M2 (atmosphere). See
 `docs/PROJECT_PLAN.md`.
