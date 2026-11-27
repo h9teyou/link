@@ -11,12 +11,12 @@ import net.minecraft.client.gui.GuiGraphics;
  * literal sky. The mark is drawn from primitives instead of a texture so it
  * stays crisp at every GUI scale and needs no asset pipeline.</p>
  *
- * <p>The strict menu has no badge behind it: on the near-black header the white
- * monogram and the three accent beams are enough.</p>
+ * <p>The white menu keeps the mark monochrome: three graphite beams read as a
+ * quiet underline instead of a second accent colour.</p>
  */
 public final class Logo {
-	private static final int CYAN = 0xFF6FD3FF;
-	private static final int VIOLET = 0xFF8B7BFF;
+	private static final int BEAM_LIGHT = 0xFFB6B0A6;
+	private static final int BEAM_MID = 0xFF6F6A62;
 
 	private Logo() {
 	}
@@ -32,10 +32,10 @@ public final class Logo {
 		Draw.rotatedBar(graphics, 16.4F, 9.4F, 14.6F, 2.6F, 67.8F, MenuTheme.TEXT);
 		graphics.fill(6, 12, 18, 14, MenuTheme.TEXT);
 
-		// Aurora underline: one beam per colour of the accent ramp.
-		graphics.fill(5, 19, 10, 21, CYAN);
-		graphics.fill(11, 19, 16, 21, MenuTheme.ACCENT);
-		graphics.fill(17, 19, 22, 21, VIOLET);
+		// Aurora underline: one beam per step of the grey ramp.
+		graphics.fill(5, 19, 10, 21, BEAM_LIGHT);
+		graphics.fill(11, 19, 16, 21, BEAM_MID);
+		graphics.fill(17, 19, 22, 21, MenuTheme.TEXT);
 
 		graphics.pose().popMatrix();
 	}

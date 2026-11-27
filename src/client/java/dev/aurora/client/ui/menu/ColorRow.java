@@ -42,6 +42,8 @@ public final class ColorRow extends MenuWidget {
 
 		if (hovered) {
 			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_CARD, MenuTheme.SURFACE_HOVER);
+		} else {
+			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_CARD, MenuTheme.SURFACE);
 		}
 
 		int color = getter.getAsInt();
@@ -52,15 +54,15 @@ public final class ColorRow extends MenuWidget {
 		}
 
 		String shownLabel = Draw.trim(font, label, width - SWATCH_WIDTH - 90);
-		graphics.drawString(font, shownLabel, x + 10, Draw.textY(font, y, height),
-			interactive() ? MenuTheme.TEXT : MenuTheme.DIM, false);
-		graphics.drawString(font, hex, x + width - SWATCH_WIDTH - 16 - font.width(hex),
-			Draw.textY(font, y, height), MenuTheme.MUTED, false);
+		graphics.drawString(font, shownLabel, x + 12, Draw.textY(font, y, height),
+			hovered ? MenuTheme.TEXT_ON_DARK : interactive() ? MenuTheme.TEXT : MenuTheme.DIM, false);
+		graphics.drawString(font, hex, x + width - SWATCH_WIDTH - 18 - font.width(hex),
+			Draw.textY(font, y, height), hovered ? 0xFFD8D3CA : MenuTheme.MUTED, false);
 
-		int swatchX = x + width - SWATCH_WIDTH - 10;
+		int swatchX = x + width - SWATCH_WIDTH - 12;
 		int swatchY = y + (height - SWATCH_HEIGHT) / 2;
-		Draw.outlined(graphics, swatchX, swatchY, SWATCH_WIDTH, SWATCH_HEIGHT, 2,
-			0xFF000000 | (color & 0xFFFFFF), MenuTheme.PANEL_BORDER);
+		Draw.outlined(graphics, swatchX, swatchY, SWATCH_WIDTH, SWATCH_HEIGHT, SWATCH_HEIGHT / 2,
+			0xFF000000 | (color & 0xFFFFFF), hovered ? 0xFF5C574F : MenuTheme.PANEL_BORDER);
 	}
 
 	@Override

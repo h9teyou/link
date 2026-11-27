@@ -1,17 +1,17 @@
 # 0003 — Custom menu and Aurora mark
 
-- **Status:** Implemented in `feat/m1-hud-camera`
+- **Status:** Implemented in `feat/m1-hud-camera`; restyled in `feat/white-menu`
 - **Date:** 2026-11-26
 - **Depends on:** `0001-architecture.md` §7.6, `docs/reference/Menu.jpg`
 - **Supersedes:** the YACL screen described in revision 1 of `0001`
 
 ## Why
 
-The requested design is a dark, strict panel with a sliding tab rail, animated
-icons and a custom colour picker. YACL cannot express that layout without
-fighting its widget model, and adding it would introduce a second visual
-language plus a runtime dependency. M1 therefore ships a small custom menu drawn
-directly on a `Screen`.
+The requested design is a quiet, warm-white sheet with fully rounded controls,
+a descending entry animation and a monochrome type system. YACL cannot express
+that layout without fighting its widget model, and adding it would introduce a
+second visual language plus a runtime dependency. M1 therefore ships a small
+custom menu drawn directly on a `Screen`.
 
 Two constraints shaped the final look:
 
@@ -54,14 +54,19 @@ would need a second asset per tint.
 
 ## Palette and type
 
-`MenuTheme` is the only source of colour. Flat near-black surfaces: backdrop
-`#05070B → #0A1220`, panel `#0B0F16 → #080B11`, border `#1A2230`, hairline
-`#141B26`. One accent, `#2F6FEB`, with `#6AA1FF` for values and `#16294A` for
-the selected-chip fill. Text is `#E8EDF5` / `#B4C0D2` / `#7D8AA0` / `#4E5A6C`.
+`MenuTheme` is the only source of colour. Warm off-white surfaces: backdrop
+`#F3F0EA → #E7E3DC` at ~61 % opacity, panel `#F8F6F2 → #F3F0EA`, border
+`#E4DFD6`, hairline `#E7E2DA`. There is no hue accent: charcoal `#2C2A27` does
+the work of the accent, `#4A4640` is its hover step and `#DDD8CF` is the enabled
+fill. Text is `#23211E` / `#4F4B45` / `#8B857B` / `#B6B0A6`, with `#F8F6F2` on
+dark surfaces.
 
-There are no gradients on controls, no glows and no translucency: depth comes
-from a 1 px border and a slightly lighter fill. Radii are 4 px on the panel and
-2 px on cards and controls, so corners read as machined rather than soft.
+Interaction is carried by value, not colour. A hovered row becomes dark graphite
+`#3A3733` and its label turns white; an enabled toggle or chip sits on
+`#E8E4DC`. There are no gradients on controls, no glows and no translucency:
+depth comes from a 1 px border and a slightly lighter fill. Radii are 22 px on
+the panel and 12–15 px on rows and controls — every control is at least as round
+as it is tall, so rows and buttons read as pills.
 
 The typeface is **IBM Plex Sans** (Regular and SemiBold), shipped as a
 resource-pack font under `assets/aurora/font/` with its SIL OFL licence next to
@@ -77,8 +82,10 @@ font, so the menu is never unreadable.
 
 ## Motion
 
-- Panel entry: 180 ms cubic ease-out, a 14 px vertical slide plus a backdrop
-  fade from transparent to 78 % opacity.
+- Panel entry: 340 ms quintic ease-out. The sheet starts fully above the
+  viewport and drops to its centred position while the backdrop fades in to
+  61 % opacity. No geometry is cached between frames: the panel position is a
+  pure function of the eased progress.
 - Tab pill: critically damped spring (`v += (target - y) * 260 * dt`,
   `v *= exp(-18 * dt)`), so it settles with a short overshoot.
 - Tab icon: a single `sin(π · press)` pulse to 1.18× on click.
@@ -96,13 +103,13 @@ font, so the menu is never unreadable.
 | `MenuFont` | IBM Plex Sans regular/bold with a vanilla fallback |
 | `MenuIcon` | Procedural crosshair / layers / camera / sparkle tab glyphs |
 | `MenuWidget` | Base row: stable base position, placed position, fractional column box |
-| `ToggleRow` | Flat switch, whole row clickable |
-| `ChipToggle` | Two-column HUD element chip, filled when on |
+| `ToggleRow` | Pill switch, whole row clickable, grey fill when on |
+| `ChipToggle` | Two-column HUD element chip, grey fill when on |
 | `SliderRow` | Thin draggable track, snapped values, live formatted value |
 | `ChoiceRow` | Previous/next selector for the nine crosshair shapes |
 | `ColorRow` + `ColorPickerPopup` | HSV picker overlay with saturation/value square and hue strip |
 | `SectionRow`, `InfoRow` | Section headings and read-only label/value pairs |
-| `MenuButton` | Solid accent primary, outlined secondary |
+| `MenuButton` | Charcoal primary pill, soft grey secondary pill |
 | `Logo` | Aurora monogram, no badge |
 | `UiSound` | One click/toggle sound for every widget |
 

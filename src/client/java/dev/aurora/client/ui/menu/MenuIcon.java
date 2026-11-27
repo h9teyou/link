@@ -35,10 +35,9 @@ public enum MenuIcon {
 				Draw.roundedRect(graphics, 4, 11, 8, 3, 1, Draw.alpha(color, 130));
 			}
 			case CAMERA -> {
-				Draw.roundedRect(graphics, 1, 4, 14, 9, 2, color);
+				Draw.outlined(graphics, 1, 4, 14, 9, 3, 0x00000000, color);
 				Draw.roundedRect(graphics, 5, 2, 5, 2, 1, color);
-				Draw.ring(graphics, 8, 8, 4, 2, MenuTheme.PANEL_TOP);
-				Draw.circle(graphics, 8, 8, 1, MenuTheme.PANEL_TOP);
+				Draw.circle(graphics, 8, 8, 2, color);
 			}
 			case SPARKLE -> {
 				for (int row = -6; row <= 6; row++) {

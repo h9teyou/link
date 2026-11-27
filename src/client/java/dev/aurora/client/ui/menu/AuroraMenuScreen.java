@@ -162,7 +162,8 @@ public final class AuroraMenuScreen extends Screen {
 		panelH = Math.min(height - MARGIN * 2, PANEL_MAX_HEIGHT);
 		panelX = (width - panelW) / 2;
 		basePanelY = (height - panelH) / 2;
-		panelY = basePanelY + (int) ((1.0F - openEase) * 14.0F);
+		// The sheet drops in from above the viewport instead of fading in place.
+		panelY = basePanelY - (int) ((1.0F - openEase) * (basePanelY + panelH + 40));
 
 		railX = panelX + panelW - RAIL_WIDTH - 10;
 		contentX = panelX + 20;
@@ -174,7 +175,7 @@ public final class AuroraMenuScreen extends Screen {
 
 		int tabsHeight = TAB_COUNT * TAB_HEIGHT + (TAB_COUNT - 1) * TAB_GAP;
 		tabStartY = contentY + Math.max(12, (contentH - tabsHeight) / 2);
-		pillTarget = tabStartY + selectedTab * (TAB_HEIGHT + TAB_GAP) + 1;
+		pillTarget = tabStartY + selectedTab * (TAB_HEIGHT + TAB_GAP);
 
 		float maxScroll = Math.max(0.0F, contentHeight - contentH + 6.0F);
 
@@ -467,7 +468,7 @@ public final class AuroraMenuScreen extends Screen {
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		float delta = frameDelta();
 		open = Math.min(1.0F, open + delta / MenuTheme.OPEN_SECONDS);
-		openEase = 1.0F - (1.0F - open) * (1.0F - open) * (1.0F - open);
+		openEase = 1.0F - (1.0F - open) * (1.0F - open) * (1.0F - open) * (1.0F - open) * (1.0F - open);
 		layout();
 
 		for (int index = 0; index < TAB_COUNT; index++) {
@@ -488,8 +489,11 @@ public final class AuroraMenuScreen extends Screen {
 	}
 
 	private void updatePill(float delta) {
-		if (pillY < 0.0F) {
+		if (pillY < 0.0F || open < 1.0F) {
+			// While the sheet is dropping, the rail moves every frame; snapping the
+			// pill avoids a spring that visibly trails the tab it belongs to.
 			pillY = pillTarget;
+			pillVelocity = 0.0F;
 			return;
 		}
 
@@ -499,12 +503,15 @@ public final class AuroraMenuScreen extends Screen {
 	}
 
 	private void drawBackdrop(GuiGraphics graphics) {
-		int alpha = (int) (0xC8 * openEase);
+		int alpha = (int) (0x9C * openEase);
 		graphics.fillGradient(0, 0, width, height, Draw.alpha(MenuTheme.BACKDROP_TOP, alpha),
 			Draw.alpha(MenuTheme.BACKDROP_BOTTOM, alpha));
 	}
 
 	private void drawPanel(GuiGraphics graphics) {
+		// One soft shadow pass keeps the white sheet separated from a bright sky.
+		Draw.roundedRect(graphics, panelX - 2, panelY + 5, panelW + 4, panelH + 2, MenuTheme.RADIUS_PANEL + 2,
+			0x14000000);
 		Draw.roundedRect(graphics, panelX, panelY, panelW, panelH, MenuTheme.RADIUS_PANEL,
 			MenuTheme.PANEL_BORDER);
 		Draw.roundedGradient(graphics, panelX + 1, panelY + 1, panelW - 2, panelH - 2,
@@ -515,11 +522,9 @@ public final class AuroraMenuScreen extends Screen {
 		Font regular = MenuFont.regular();
 		Font bold = MenuFont.bold();
 
-		graphics.fill(panelX + 20, panelY + 13, panelX + 22, panelY + 31, MenuTheme.ACCENT);
-		Draw.spacedString(graphics, bold, titleGlyphs, panelX + 32, panelY + 11, MenuTheme.TEXT, 2, false);
-		Draw.spacedString(graphics, regular, subtitleGlyphs, panelX + 32, panelY + 25, MenuTheme.DIM, 1, false);
-
-		Logo.render(graphics, panelX + panelW - 20 - 24, panelY + 10, 24);
+		Logo.render(graphics, panelX + 20, panelY + 10, 24);
+		Draw.spacedString(graphics, bold, titleGlyphs, panelX + 54, panelY + 11, MenuTheme.TEXT, 2, false);
+		Draw.spacedString(graphics, regular, subtitleGlyphs, panelX + 54, panelY + 25, MenuTheme.MUTED, 1, false);
 
 		graphics.fill(panelX + 16, panelY + HEADER_HEIGHT - 1, panelX + panelW - 16,
 			panelY + HEADER_HEIGHT, MenuTheme.HAIRLINE);
@@ -529,11 +534,9 @@ public final class AuroraMenuScreen extends Screen {
 		Font font = MenuFont.regular();
 		int pillX = railX;
 		int pillW = RAIL_WIDTH;
-		int pillHeight = TAB_HEIGHT - 2;
+		int pillHeight = TAB_HEIGHT;
 
-		Draw.outlined(graphics, pillX, (int) pillY, pillW, pillHeight, MenuTheme.RADIUS_CARD,
-			MenuTheme.SELECTED, MenuTheme.PANEL_BORDER);
-		graphics.fill(pillX, (int) pillY + 6, pillX + 2, (int) pillY + pillHeight - 6, MenuTheme.ACCENT);
+		Draw.roundedRect(graphics, pillX, (int) pillY, pillW, pillHeight, pillHeight / 2, MenuTheme.SELECTED);
 
 		for (int index = 0; index < TAB_COUNT; index++) {
 			int tabY = tabStartY + index * (TAB_HEIGHT + TAB_GAP);
@@ -542,13 +545,13 @@ public final class AuroraMenuScreen extends Screen {
 
 			if (hovered && !active) {
 				Draw.roundedRect(graphics, pillX + 1, tabY + 1, pillW - 2, TAB_HEIGHT - 2,
-					MenuTheme.RADIUS_CARD, MenuTheme.SURFACE_HOVER);
+					(TAB_HEIGHT - 2) / 2, MenuTheme.ENABLED);
 			}
 
-			int iconColor = active ? MenuTheme.TEXT : hovered ? MenuTheme.TEXT_SOFT : MenuTheme.MUTED;
+			int iconColor = active ? MenuTheme.TEXT_ON_DARK : hovered ? MenuTheme.TEXT : MenuTheme.MUTED;
 			float press = tabPress[index];
 			float scale = 1.0F + 0.18F * (float) Math.sin(Math.PI * Math.min(1.0F, press));
-			int iconX = railX + 12;
+			int iconX = railX + 14;
 			int iconY = tabY + (TAB_HEIGHT - 14) / 2;
 
 			graphics.pose().pushMatrix();
@@ -558,8 +561,8 @@ public final class AuroraMenuScreen extends Screen {
 			TAB_ICONS[index].render(graphics, 0, 0, 14, iconColor);
 			graphics.pose().popMatrix();
 
-			graphics.drawString(font, tabLabels[index], railX + 32, Draw.textY(font, tabY, TAB_HEIGHT),
-				active ? MenuTheme.TEXT : hovered ? MenuTheme.TEXT_SOFT : MenuTheme.MUTED, false);
+			graphics.drawString(font, tabLabels[index], railX + 34, Draw.textY(font, tabY, TAB_HEIGHT),
+				active ? MenuTheme.TEXT_ON_DARK : hovered ? MenuTheme.TEXT : MenuTheme.MUTED, false);
 		}
 
 		graphics.fill(railX - 10, contentY, railX - 9, contentY + contentH, MenuTheme.HAIRLINE);
