@@ -113,6 +113,7 @@ public final class AuroraMenuScreen extends Screen {
 	private int contentW;
 	private int contentH;
 	private int tabStartY;
+	private int tabHeight = TAB_HEIGHT;
 	private int rowX;
 	private int rowW;
 	private float contentHeight;
@@ -158,8 +159,9 @@ public final class AuroraMenuScreen extends Screen {
 	// ---------------------------------------------------------------- layout
 
 	private void layout() {
-		panelW = Math.min(width - MARGIN * 2, PANEL_MAX_WIDTH);
-		panelH = Math.min(height - MARGIN * 2, PANEL_MAX_HEIGHT);
+		int margin = Math.min(MARGIN, Math.max(8, height / 20));
+		panelW = Math.min(width - margin * 2, PANEL_MAX_WIDTH);
+		panelH = Math.min(height - margin * 2, PANEL_MAX_HEIGHT);
 		panelX = (width - panelW) / 2;
 		basePanelY = (height - panelH) / 2;
 		// The sheet drops in from above the viewport instead of fading in place.
@@ -173,9 +175,12 @@ public final class AuroraMenuScreen extends Screen {
 		rowX = contentX;
 		rowW = contentW - 4;
 
-		int tabsHeight = TAB_COUNT * TAB_HEIGHT + (TAB_COUNT - 1) * TAB_GAP;
-		tabStartY = contentY + Math.max(12, (contentH - tabsHeight) / 2);
-		pillTarget = tabStartY + selectedTab * (TAB_HEIGHT + TAB_GAP);
+		// Shrink the tabs before they can spill into the footer on a short window.
+		int available = Math.max(1, contentH - 8);
+		tabHeight = Math.min(TAB_HEIGHT, Math.max(18, (available - (TAB_COUNT - 1) * TAB_GAP) / TAB_COUNT));
+		int tabsHeight = TAB_COUNT * tabHeight + (TAB_COUNT - 1) * TAB_GAP;
+		tabStartY = contentY + Math.max(4, (contentH - tabsHeight) / 2);
+		pillTarget = tabStartY + selectedTab * (tabHeight + TAB_GAP);
 
 		float maxScroll = Math.max(0.0F, contentHeight - contentH + 6.0F);
 
@@ -534,25 +539,25 @@ public final class AuroraMenuScreen extends Screen {
 		Font font = MenuFont.regular();
 		int pillX = railX;
 		int pillW = RAIL_WIDTH;
-		int pillHeight = TAB_HEIGHT;
+		int pillHeight = tabHeight;
 
 		Draw.roundedRect(graphics, pillX, (int) pillY, pillW, pillHeight, pillHeight / 2, MenuTheme.SELECTED);
 
 		for (int index = 0; index < TAB_COUNT; index++) {
-			int tabY = tabStartY + index * (TAB_HEIGHT + TAB_GAP);
+			int tabY = tabStartY + index * (tabHeight + TAB_GAP);
 			boolean active = index == selectedTab;
 			boolean hovered = isOverTab(mouseX, mouseY, index);
 
 			if (hovered && !active) {
-				Draw.roundedRect(graphics, pillX + 1, tabY + 1, pillW - 2, TAB_HEIGHT - 2,
-					(TAB_HEIGHT - 2) / 2, MenuTheme.ENABLED);
+				Draw.roundedRect(graphics, pillX + 1, tabY + 1, pillW - 2, tabHeight - 2,
+					(tabHeight - 2) / 2, MenuTheme.ENABLED);
 			}
 
 			int iconColor = active ? MenuTheme.TEXT_ON_DARK : hovered ? MenuTheme.TEXT : MenuTheme.MUTED;
 			float press = tabPress[index];
 			float scale = 1.0F + 0.18F * (float) Math.sin(Math.PI * Math.min(1.0F, press));
 			int iconX = railX + 14;
-			int iconY = tabY + (TAB_HEIGHT - 14) / 2;
+			int iconY = tabY + (tabHeight - 14) / 2;
 
 			graphics.pose().pushMatrix();
 			graphics.pose().translate(iconX + 7, iconY + 7);
@@ -561,7 +566,7 @@ public final class AuroraMenuScreen extends Screen {
 			TAB_ICONS[index].render(graphics, 0, 0, 14, iconColor);
 			graphics.pose().popMatrix();
 
-			graphics.drawString(font, tabLabels[index], railX + 34, Draw.textY(font, tabY, TAB_HEIGHT),
+			graphics.drawString(font, tabLabels[index], railX + 34, Draw.textY(font, tabY, tabHeight),
 				active ? MenuTheme.TEXT_ON_DARK : hovered ? MenuTheme.TEXT : MenuTheme.MUTED, false);
 		}
 
@@ -600,15 +605,19 @@ public final class AuroraMenuScreen extends Screen {
 		int travel = contentH - thumbHeight;
 		int thumbY = contentY + (int) (travel * (scroll[selectedTab] / maxScroll));
 
-		graphics.fill(barX, contentY, barX + 1, contentY + contentH, MenuTheme.HAIRLINE);
-		graphics.fill(barX, thumbY, barX + 1, thumbY + thumbHeight, MenuTheme.ACCENT);
+		graphics.fill(barX, contentY, barX + 2, contentY + contentH, MenuTheme.HAIRLINE);
+		Draw.roundedRect(graphics, barX, thumbY, 3, thumbHeight, 2, MenuTheme.ACCENT);
 	}
 
 	private void drawFooter(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
 		int dividerY = panelY + panelH - FOOTER_HEIGHT;
 		graphics.fill(panelX + 16, dividerY, panelX + panelW - 16, dividerY + 1, MenuTheme.HAIRLINE);
-		Draw.spacedString(graphics, MenuFont.regular(), autosaveGlyphs, panelX + 20, dividerY + 11,
-			MenuTheme.DIM, 1, false);
+		Font font = MenuFont.regular();
+		int textSpace = resetButton.x - (panelX + 20) - 12;
+
+		if (Draw.spacedWidth(font, autosaveGlyphs, 1) <= textSpace) {
+			Draw.spacedString(graphics, font, autosaveGlyphs, panelX + 20, dividerY + 11, MenuTheme.DIM, 1, false);
+		}
 
 		resetButton.render(graphics, mouseX, mouseY, delta);
 		doneButton.render(graphics, mouseX, mouseY, delta);
@@ -744,9 +753,9 @@ public final class AuroraMenuScreen extends Screen {
 		}
 
 		for (int index = 0; index < TAB_COUNT; index++) {
-			int tabY = tabStartY + index * (TAB_HEIGHT + TAB_GAP);
+			int tabY = tabStartY + index * (tabHeight + TAB_GAP);
 
-			if (mouseY >= tabY && mouseY < tabY + TAB_HEIGHT) {
+			if (mouseY >= tabY && mouseY < tabY + tabHeight) {
 				return index;
 			}
 		}
@@ -755,9 +764,9 @@ public final class AuroraMenuScreen extends Screen {
 	}
 
 	private boolean isOverTab(double mouseX, double mouseY, int index) {
-		int tabY = tabStartY + index * (TAB_HEIGHT + TAB_GAP);
+		int tabY = tabStartY + index * (tabHeight + TAB_GAP);
 		return mouseX >= railX && mouseX < railX + RAIL_WIDTH
-			&& mouseY >= tabY && mouseY < tabY + TAB_HEIGHT;
+			&& mouseY >= tabY && mouseY < tabY + tabHeight;
 	}
 
 	@Override

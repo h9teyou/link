@@ -44,31 +44,37 @@ public final class ChoiceRow<T> extends MenuWidget {
 			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_CARD, MenuTheme.SURFACE);
 		}
 
-		String shownLabel = Draw.trim(font, label, width - CONTROL_WIDTH - 30);
+		String shownLabel = Draw.trim(font, label, width - controlWidth() - 30);
 		graphics.drawString(font, shownLabel, x + 12, Draw.textY(font, y, height),
 			hovered ? MenuTheme.TEXT_ON_DARK : interactive() ? MenuTheme.TEXT : MenuTheme.DIM, false);
 
-		int controlX = x + width - CONTROL_WIDTH - 12;
+		int controlWidth = controlWidth();
+		int controlX = x + width - controlWidth - 12;
 		int controlY = y + (height - CONTROL_HEIGHT) / 2;
 		int controlFill = hovered ? 0xFF4A4640 : MenuTheme.SURFACE;
 		int controlBorder = hovered ? 0xFF5C574F : MenuTheme.PANEL_BORDER;
-		Draw.outlined(graphics, controlX, controlY, CONTROL_WIDTH, CONTROL_HEIGHT, CONTROL_HEIGHT / 2,
+		Draw.outlined(graphics, controlX, controlY, controlWidth, CONTROL_HEIGHT, CONTROL_HEIGHT / 2,
 			controlFill, controlBorder);
 
 		int index = currentIndex();
 		boolean leftHovered = isOverArrow(mouseX, mouseY, controlX);
-		boolean rightHovered = isOverArrow(mouseX, mouseY, controlX + CONTROL_WIDTH - ARROW_WIDTH);
+		boolean rightHovered = isOverArrow(mouseX, mouseY, controlX + controlWidth - ARROW_WIDTH);
 		int arrowColor = hovered ? 0xFFD8D3CA : interactive() ? MenuTheme.MUTED : MenuTheme.DIM;
 		int leftColor = leftHovered && interactive() ? MenuTheme.TEXT_ON_DARK : arrowColor;
 		int rightColor = rightHovered && interactive() ? MenuTheme.TEXT_ON_DARK : arrowColor;
 
 		int textY = controlY + (CONTROL_HEIGHT - font.lineHeight) / 2;
 		graphics.drawString(font, "<", controlX + 8, textY, leftColor, false);
-		graphics.drawString(font, ">", controlX + CONTROL_WIDTH - 13, textY, rightColor, false);
+		graphics.drawString(font, ">", controlX + controlWidth - 13, textY, rightColor, false);
 
-		String trimmed = Draw.trim(font, choiceLabels[index], CONTROL_WIDTH - ARROW_WIDTH * 2 - 6);
-		graphics.drawString(font, trimmed, controlX + (CONTROL_WIDTH - font.width(trimmed)) / 2, textY,
+		String trimmed = Draw.trim(font, choiceLabels[index], controlWidth - ARROW_WIDTH * 2 - 6);
+		graphics.drawString(font, trimmed, controlX + (controlWidth - font.width(trimmed)) / 2, textY,
 			hovered ? MenuTheme.TEXT_ON_DARK : interactive() ? MenuTheme.TEXT : MenuTheme.DIM, false);
+	}
+
+	/** The control gives up width first on a narrow window, so the label survives. */
+	private int controlWidth() {
+		return Math.min(CONTROL_WIDTH, Math.max(104, width - 90));
 	}
 
 	@Override
@@ -77,7 +83,7 @@ public final class ChoiceRow<T> extends MenuWidget {
 			return false;
 		}
 
-		int controlX = x + width - CONTROL_WIDTH - 12;
+		int controlX = x + width - controlWidth() - 12;
 
 		if (isOverArrow(mouseX, mouseY, controlX)) {
 			cycle(-1);
@@ -85,7 +91,7 @@ public final class ChoiceRow<T> extends MenuWidget {
 			return true;
 		}
 
-		if (isOverArrow(mouseX, mouseY, controlX + CONTROL_WIDTH - ARROW_WIDTH)) {
+		if (isOverArrow(mouseX, mouseY, controlX + controlWidth() - ARROW_WIDTH)) {
 			cycle(1);
 			UiSound.click();
 			return true;
