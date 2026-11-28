@@ -4,12 +4,11 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-/** Pill action button: charcoal for the primary action, soft grey for the rest. */
+/** Flat action button: filled for the primary action, a whisper of white for the rest. */
 public final class MenuButton extends MenuWidget {
 	private final String label;
 	private final boolean primary;
 	private final Runnable action;
-	private float hover;
 
 	public MenuButton(String labelKey, boolean primary, Runnable action) {
 		this.label = Component.translatable(labelKey).getString();
@@ -21,17 +20,19 @@ public final class MenuButton extends MenuWidget {
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float deltaSeconds) {
 		Font font = MenuFont.regular();
 		boolean hovered = isOver(mouseX, mouseY);
-		hover += ((hovered ? 1.0F : 0.0F) - hover) * Math.min(1.0F, deltaSeconds * 20.0F);
+		hover = Draw.approach(hover, hovered ? 1.0F : 0.0F, 20.0F, deltaSeconds);
 
 		if (primary) {
-			Draw.roundedRect(graphics, x, y, width, height, height / 2,
-				Draw.mix(MenuTheme.PANEL_TOP, MenuTheme.ENABLED, hover));
+			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_ROW,
+				Draw.mix(MenuTheme.ACCENT, MenuTheme.ACCENT_HOVER, hover));
 		} else {
-			Draw.outlined(graphics, x, y, width, height, height / 2,
-				Draw.mix(MenuTheme.SURFACE, MenuTheme.ENABLED, hover), MenuTheme.PANEL_BORDER);
+			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_ROW,
+				Draw.fade(MenuTheme.ROW_HOVER, hover));
 		}
 
-		int color = primary ? MenuTheme.TEXT : Draw.mix(MenuTheme.TEXT_SOFT, MenuTheme.TEXT, hover);
+		int color = primary
+			? MenuTheme.TEXT_ON_ACCENT
+			: Draw.mix(MenuTheme.MUTED, MenuTheme.TEXT, hover);
 		graphics.drawString(font, label, x + (width - font.width(label)) / 2, Draw.textY(font, y, height), color,
 			false);
 	}

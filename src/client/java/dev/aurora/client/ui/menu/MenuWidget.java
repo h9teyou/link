@@ -15,6 +15,8 @@ public abstract class MenuWidget {
 	protected int y;
 	protected int width;
 	protected int height;
+	/** Eased 0..1 hover amount, so a row lights up instead of switching. */
+	protected float hover;
 	private float baseY;
 	private float baseHeight;
 	private float baseXFraction;
@@ -68,6 +70,24 @@ public abstract class MenuWidget {
 
 	public final boolean isOver(double mouseX, double mouseY) {
 		return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+	}
+
+	/** Advances the eased hover amount and returns it. */
+	protected final float hoverAmount(float deltaSeconds, boolean hovered) {
+		hover = Draw.approach(hover, hovered ? 1.0F : 0.0F, 20.0F, deltaSeconds);
+		return hover;
+	}
+
+	/** Hover tint for a flat row: the surface appears instead of popping. */
+	protected final void rowSurface(GuiGraphics graphics, int baseColor, float deltaSeconds) {
+		if (baseColor != 0) {
+			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_ROW, baseColor);
+		}
+
+		if (hover > 0.004F) {
+			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_ROW,
+				Draw.fade(MenuTheme.ROW_HOVER, hover));
+		}
 	}
 
 	public abstract void render(GuiGraphics graphics, int mouseX, int mouseY, float deltaSeconds);

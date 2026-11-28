@@ -10,8 +10,8 @@ import java.util.function.Function;
 
 /** Label, live value and a thin draggable track. */
 public final class SliderRow extends MenuWidget {
-	private static final int TRACK_HEIGHT = 4;
-	private static final int KNOB = 10;
+	private static final int TRACK_HEIGHT = 3;
+	private static final int KNOB = 4;
 
 	private final String label;
 	private final double minimum;
@@ -41,14 +41,9 @@ public final class SliderRow extends MenuWidget {
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float deltaSeconds) {
 		Font font = MenuFont.regular();
 		boolean hovered = interactive() && isOver(mouseX, mouseY);
+		float amount = hoverAmount(deltaSeconds, hovered || dragging);
 
-		boolean dark = hovered || dragging;
-
-		if (dark) {
-			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_CARD, MenuTheme.SURFACE_HOVER);
-		} else {
-			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_CARD, MenuTheme.SURFACE);
-		}
+		rowSurface(graphics, 0, deltaSeconds);
 
 		double value = getter.getAsDouble();
 		double clamped = Math.max(minimum, Math.min(maximum, value));
@@ -57,7 +52,7 @@ public final class SliderRow extends MenuWidget {
 		if (knob < 0.0F) {
 			knob = target;
 		} else {
-			knob += (target - knob) * Math.min(1.0F, deltaSeconds * 22.0F);
+			knob = Draw.approach(knob, target, 30.0F, deltaSeconds);
 		}
 
 		if (value != lastShown) {
@@ -65,28 +60,32 @@ public final class SliderRow extends MenuWidget {
 			shown = format.apply(value);
 		}
 
-		int labelColor = dark ? MenuTheme.TEXT_ON_DARK : interactive() ? MenuTheme.TEXT : MenuTheme.DIM;
-		int valueColor = dark ? 0xFFD8D3CA : interactive() ? MenuTheme.TEXT_SOFT : MenuTheme.DIM;
-		String shownLabel = Draw.trim(font, label, width - 70);
-		graphics.drawString(font, shownLabel, x + 10, y + 5, labelColor, false);
-		graphics.drawString(font, shown, x + width - 10 - font.width(shown), y + 5, valueColor, false);
+		int labelColor = interactive() ? Draw.mix(MenuTheme.TEXT_SOFT, MenuTheme.TEXT, amount) : MenuTheme.DIM;
+		int valueColor = interactive() ? Draw.mix(MenuTheme.MUTED, MenuTheme.TEXT_SOFT, amount) : MenuTheme.DIM;
+		String shownLabel = Draw.trim(font, label, width - 74);
+		graphics.drawString(font, shownLabel, x + 10, y + 4, labelColor, false);
+		graphics.drawString(font, shown, x + width - 10 - font.width(shown), y + 4, valueColor, false);
 
 		int trackX = x + 10;
 		int trackY = y + height - 8;
 		int trackWidth = Math.max(1, width - 20);
-		int trackColor = dark ? 0xFF5C574F : interactive() ? MenuTheme.TRACK : Draw.alpha(MenuTheme.TRACK, 140);
+		int trackColor = Draw.mix(MenuTheme.TRACK, MenuTheme.TRACK_HOVER, amount);
+
+		if (!interactive()) {
+			trackColor = Draw.alpha(trackColor, 110);
+		}
+
 		Draw.roundedRect(graphics, trackX, trackY, trackWidth, TRACK_HEIGHT, TRACK_HEIGHT / 2, trackColor);
 
 		int knobX = trackX + Math.round(trackWidth * knob);
 		int fillWidth = Math.max(0, knobX - trackX);
 
 		if (fillWidth > 0 && interactive()) {
-			Draw.roundedRect(graphics, trackX, trackY, fillWidth, TRACK_HEIGHT, TRACK_HEIGHT / 2,
-				dark ? MenuTheme.TEXT_ON_DARK : MenuTheme.ACCENT);
+			Draw.roundedRect(graphics, trackX, trackY, fillWidth, TRACK_HEIGHT, TRACK_HEIGHT / 2, MenuTheme.ACCENT);
 		}
 
-		int knobColor = interactive() ? 0xFFFFFFFF : 0xFFE2DDD4;
-		Draw.circle(graphics, knobX, trackY + TRACK_HEIGHT / 2, KNOB / 2, knobColor);
+		int knobColor = interactive() ? MenuTheme.KNOB : MenuTheme.DIM;
+		Draw.circle(graphics, knobX, trackY + TRACK_HEIGHT / 2, KNOB, knobColor);
 	}
 
 	@Override

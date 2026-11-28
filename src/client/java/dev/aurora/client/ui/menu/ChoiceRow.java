@@ -9,17 +9,18 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Label plus a previous/next selector, used for crosshair shapes.
+ * Label plus a previous/next selector on one flat row.
  *
- * <p>In a narrow column the control moves under the label and takes the full
- * width; in a wide row it sits on the right. The stacked form is what keeps the
- * label readable at column widths below 200 px.</p>
+ * <p>The field is a faint tint rather than an outlined pill: the window already
+ * has an edge, and a second outline per row turns the tab into a grid of boxes.
+ * The arrows keep their own hover so the two targets are discoverable without
+ * drawing chrome around them.</p>
  */
 public final class ChoiceRow<T> extends MenuWidget {
-	private static final int CONTROL_HEIGHT = 20;
-	private static final int COMPACT_CONTROL_WIDTH = 148;
-	private static final int ARROW_WIDTH = 20;
-	private static final int STACKED_THRESHOLD = 34;
+	private static final int CONTROL_HEIGHT = 18;
+	private static final int CONTROL_MAX_WIDTH = 156;
+	private static final int CONTROL_MIN_WIDTH = 96;
+	private static final int ARROW_WIDTH = 18;
 
 	private final String label;
 	private final List<Choice<T>> choices;
@@ -44,66 +45,37 @@ public final class ChoiceRow<T> extends MenuWidget {
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float deltaSeconds) {
 		Font font = MenuFont.regular();
 		boolean hovered = interactive() && isOver(mouseX, mouseY);
-		boolean stacked = stacked();
+		float amount = hoverAmount(deltaSeconds, hovered);
 
-		if (hovered) {
-			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_CARD, MenuTheme.SURFACE_HOVER);
-		} else {
-			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_CARD, MenuTheme.SURFACE);
-		}
+		rowSurface(graphics, 0, deltaSeconds);
 
-		int labelColor = hovered ? MenuTheme.TEXT_ON_DARK : interactive() ? MenuTheme.TEXT : MenuTheme.DIM;
-
-		if (stacked) {
-			String shownLabel = Draw.trim(font, label, width - 24);
-			graphics.drawString(font, shownLabel, x + 12, y + 4, labelColor, false);
-		} else {
-			String shownLabel = Draw.trim(font, label, width - controlWidth() - 30);
-			graphics.drawString(font, shownLabel, x + 12, Draw.textY(font, y, height), labelColor, false);
-		}
-
-		int controlX = controlX();
-		int controlY = controlY();
 		int controlWidth = controlWidth();
-		int controlFill = MenuTheme.PANEL_TOP;
-		int controlBorder = hovered ? 0xFF8F897E : MenuTheme.PANEL_BORDER;
-		Draw.outlined(graphics, controlX, controlY, controlWidth, CONTROL_HEIGHT, CONTROL_HEIGHT / 2,
-			controlFill, controlBorder);
+		int controlX = x + width - controlWidth - 10;
+		int controlY = y + (height - CONTROL_HEIGHT) / 2;
+		String shownLabel = Draw.trim(font, label, width - controlWidth - 30);
+		graphics.drawString(font, shownLabel, x + 10, Draw.textY(font, y, height),
+			interactive() ? Draw.mix(MenuTheme.TEXT_SOFT, MenuTheme.TEXT, amount) : MenuTheme.DIM, false);
+
+		Draw.roundedRect(graphics, controlX, controlY, controlWidth, CONTROL_HEIGHT, MenuTheme.RADIUS_ROW,
+			Draw.mix(0x0CFFFFFF, 0x1CFFFFFF, amount));
 
 		int index = currentIndex();
-		boolean leftHovered = isOverArrow(mouseX, mouseY, controlX);
-		boolean rightHovered = isOverArrow(mouseX, mouseY, controlX + controlWidth - ARROW_WIDTH);
-		int arrowColor = interactive() ? MenuTheme.MUTED : MenuTheme.DIM;
-		int leftColor = leftHovered && interactive() ? MenuTheme.TEXT : arrowColor;
-		int rightColor = rightHovered && interactive() ? MenuTheme.TEXT : arrowColor;
-
 		int textY = controlY + (CONTROL_HEIGHT - font.lineHeight) / 2;
-		graphics.drawString(font, "<", controlX + 8, textY, leftColor, false);
+		int idle = interactive() ? MenuTheme.MUTED : MenuTheme.DIM;
+		int leftColor = interactive() && overArrow(mouseX, mouseY, controlX) ? MenuTheme.TEXT : idle;
+		int rightColor = interactive() && overArrow(mouseX, mouseY, controlX + controlWidth - ARROW_WIDTH)
+			? MenuTheme.TEXT : idle;
+
+		graphics.drawString(font, "<", controlX + 7, textY, leftColor, false);
 		graphics.drawString(font, ">", controlX + controlWidth - 13, textY, rightColor, false);
 
-		String trimmed = Draw.trim(font, choiceLabels[index], controlWidth - ARROW_WIDTH * 2 - 6);
+		String trimmed = Draw.trim(font, choiceLabels[index], controlWidth - ARROW_WIDTH * 2 - 4);
 		graphics.drawString(font, trimmed, controlX + (controlWidth - font.width(trimmed)) / 2, textY,
 			interactive() ? MenuTheme.TEXT : MenuTheme.DIM, false);
 	}
 
-	private boolean stacked() {
-		return height >= STACKED_THRESHOLD;
-	}
-
 	private int controlWidth() {
-		if (stacked()) {
-			return Math.max(1, width - 24);
-		}
-
-		return Math.min(COMPACT_CONTROL_WIDTH, Math.max(104, width - 90));
-	}
-
-	private int controlX() {
-		return stacked() ? x + 12 : x + width - controlWidth() - 12;
-	}
-
-	private int controlY() {
-		return stacked() ? y + height - CONTROL_HEIGHT - 4 : y + (height - CONTROL_HEIGHT) / 2;
+		return Math.min(CONTROL_MAX_WIDTH, Math.max(CONTROL_MIN_WIDTH, width - 110));
 	}
 
 	@Override
@@ -112,16 +84,15 @@ public final class ChoiceRow<T> extends MenuWidget {
 			return false;
 		}
 
-		int controlX = controlX();
-		int controlWidth = controlWidth();
+		int controlX = x + width - controlWidth() - 10;
 
-		if (isOverArrow(mouseX, mouseY, controlX)) {
+		if (overArrow(mouseX, mouseY, controlX)) {
 			cycle(-1);
 			UiSound.click();
 			return true;
 		}
 
-		if (isOverArrow(mouseX, mouseY, controlX + controlWidth - ARROW_WIDTH)) {
+		if (overArrow(mouseX, mouseY, controlX + controlWidth() - ARROW_WIDTH)) {
 			cycle(1);
 			UiSound.click();
 			return true;
@@ -130,8 +101,8 @@ public final class ChoiceRow<T> extends MenuWidget {
 		return false;
 	}
 
-	private boolean isOverArrow(double mouseX, double mouseY, int arrowX) {
-		int controlY = controlY();
+	private boolean overArrow(double mouseX, double mouseY, int arrowX) {
+		int controlY = y + (height - CONTROL_HEIGHT) / 2;
 		return mouseX >= arrowX && mouseX < arrowX + ARROW_WIDTH
 			&& mouseY >= controlY && mouseY < controlY + CONTROL_HEIGHT;
 	}
@@ -149,8 +120,7 @@ public final class ChoiceRow<T> extends MenuWidget {
 	}
 
 	private void cycle(int direction) {
-		int size = choices.size();
-		int next = Math.floorMod(currentIndex() + direction, size);
+		int next = Math.floorMod(currentIndex() + direction, choices.size());
 		setter.accept(choices.get(next).value());
 	}
 

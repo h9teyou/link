@@ -9,8 +9,8 @@ import java.util.Locale;
  * Compact uppercase subheading inside a tab.
  *
  * <p>Used to separate groups (world, screen, removals) without spending a whole
- * row on a heading. It sits on the window surface, so light tracked text without
- * a shadow is enough.</p>
+ * row on a heading. A hairline runs from the label to the end of the column,
+ * which groups the rows under it without adding another box.</p>
  */
 public final class SubheaderRow extends MenuWidget {
 	private final String[] glyphs;
@@ -21,7 +21,11 @@ public final class SubheaderRow extends MenuWidget {
 
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float deltaSeconds) {
-		Draw.spacedString(graphics, MenuFont.bold(), glyphs, x + 2, y + 4,
-			MenuTheme.TEXT_ON_DARK, 1, false);
+		int textY = y + 5;
+		Draw.spacedString(graphics, MenuFont.bold(), glyphs, x + 10, textY, MenuTheme.MUTED, 1, false);
+
+		int textEnd = x + 10 + Draw.spacedWidth(MenuFont.bold(), glyphs, 1);
+		Draw.hairline(graphics, textEnd + 8, textY + MenuFont.bold().lineHeight / 2, x + width - 10 - textEnd - 8,
+			MenuTheme.RAIL_LINE);
 	}
 }

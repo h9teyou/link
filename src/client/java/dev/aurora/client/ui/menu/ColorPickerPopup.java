@@ -14,13 +14,13 @@ import java.util.function.IntConsumer;
  * the interaction model players already know from image editors.</p>
  */
 public final class ColorPickerPopup {
-	private static final int WIDTH = 188;
-	private static final int HEIGHT = 158;
-	private static final int PAD = 12;
+	private static final int WIDTH = 172;
+	private static final int HEIGHT = 146;
+	private static final int PAD = 10;
 	private static final int SV_WIDTH = WIDTH - PAD * 2;
-	private static final int SV_HEIGHT = 84;
-	private static final int HUE_TOP = PAD + SV_HEIGHT + 10;
-	private static final int HUE_HEIGHT = 10;
+	private static final int SV_HEIGHT = 78;
+	private static final int HUE_TOP = PAD + SV_HEIGHT + 9;
+	private static final int HUE_HEIGHT = 8;
 
 	private final IntConsumer onChange;
 	private final Runnable onClose;
@@ -49,19 +49,19 @@ public final class ColorPickerPopup {
 		// the config dirty or push a no-op write.
 		recompute();
 
-		x = anchorX - WIDTH + 40;
-		y = anchorY + 6;
+		x = anchorX + 8;
+		y = anchorY + 4;
+
+		if (x + WIDTH > screenWidth - 8) {
+			x = anchorX - WIDTH - 8;
+		}
 
 		if (x < 8) {
 			x = 8;
 		}
 
-		if (x + WIDTH > screenWidth - 8) {
-			x = screenWidth - WIDTH - 8;
-		}
-
 		if (y + HEIGHT > screenHeight - 8) {
-			y = anchorY - HEIGHT - 6;
+			y = anchorY - HEIGHT - 4;
 		}
 
 		if (y < 8) {
@@ -81,8 +81,8 @@ public final class ColorPickerPopup {
 	public void render(GuiGraphics graphics, int mouseX, int mouseY) {
 		Font font = MenuFont.regular();
 
-		Draw.outlined(graphics, x, y, WIDTH, HEIGHT, MenuTheme.RADIUS_PANEL, MenuTheme.PANEL_TOP,
-			MenuTheme.PANEL_BORDER);
+		Draw.outlined(graphics, x, y, WIDTH, HEIGHT, MenuTheme.RADIUS_PANEL, MenuTheme.PANEL,
+			MenuTheme.PANEL_EDGE);
 
 		int squareX = x + PAD;
 		int squareY = y + PAD;
@@ -119,13 +119,13 @@ public final class ColorPickerPopup {
 
 		int hueMarker = hueX + (int) (hue * (SV_WIDTH - 1));
 		graphics.fill(hueMarker - 1, hueY - 3, hueMarker + 2, hueY + HUE_HEIGHT + 3, 0xFFFFFFFF);
-		graphics.fill(hueMarker, hueY - 2, hueMarker + 1, hueY + HUE_HEIGHT + 2, MenuTheme.PANEL_TOP);
+		graphics.fill(hueMarker, hueY - 2, hueMarker + 1, hueY + HUE_HEIGHT + 2, MenuTheme.TEXT);
 
-		int previewY = y + HEIGHT - 24;
-		Draw.outlined(graphics, x + PAD, previewY, 20, 14, 2, 0xFF000000 | (color & 0xFFFFFF),
-			MenuTheme.PANEL_BORDER);
-		graphics.drawString(font, hex, x + PAD + 28, previewY + 1, MenuTheme.TEXT_SOFT, false);
-		graphics.drawString(font, "esc", x + WIDTH - PAD - font.width("esc"), previewY + 1, MenuTheme.DIM, false);
+		int previewY = y + HEIGHT - 22;
+		Draw.outlined(graphics, x + PAD, previewY, 20, 12, 2, 0xFF000000 | (color & 0xFFFFFF),
+			MenuTheme.PANEL_EDGE);
+		graphics.drawString(font, hex, x + PAD + 26, previewY + 1, MenuTheme.TEXT_SOFT, false);
+		graphics.drawString(font, "esc", x + WIDTH - PAD - font.width("esc"), previewY + 1, MenuTheme.MUTED, false);
 	}
 
 	public boolean mouseClicked(double mouseX, double mouseY, int button) {

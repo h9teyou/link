@@ -28,32 +28,24 @@ public final class ChipToggle extends MenuWidget {
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float deltaSeconds) {
 		Font font = MenuFont.regular();
 		boolean hovered = interactive() && isOver(mouseX, mouseY);
+		float amount = hoverAmount(deltaSeconds, hovered);
 		boolean on = getter.getAsBoolean();
 
 		int fill;
-		int border;
 		int textColor;
 
-		if (hovered) {
-			fill = MenuTheme.SURFACE_HOVER;
-			border = MenuTheme.SURFACE_HOVER;
-			textColor = MenuTheme.TEXT_ON_DARK;
+		if (!interactive()) {
+			fill = 0x05FFFFFF;
+			textColor = MenuTheme.DIM;
 		} else if (on) {
-			fill = MenuTheme.ENABLED;
-			border = 0xFFD5CFC5;
+			fill = Draw.mix(0x16FFFFFF, 0x22FFFFFF, amount);
 			textColor = MenuTheme.TEXT;
 		} else {
-			fill = MenuTheme.SURFACE;
-			border = MenuTheme.PANEL_BORDER;
-			textColor = MenuTheme.TEXT_SOFT;
+			fill = Draw.mix(0x06FFFFFF, 0x12FFFFFF, amount);
+			textColor = Draw.mix(MenuTheme.MUTED, MenuTheme.TEXT_SOFT, amount);
 		}
 
-		if (!interactive()) {
-			fill = Draw.alpha(fill, 150);
-			textColor = MenuTheme.DIM;
-		}
-
-		Draw.outlined(graphics, x, y, width, height, height / 2, fill, border);
+		Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_CHIP, fill);
 
 		String shown = Draw.trim(font, label, width - 16);
 		graphics.drawString(font, shown, x + 8, Draw.textY(font, y, height), textColor, false);

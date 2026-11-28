@@ -10,8 +10,8 @@ import java.util.function.IntSupplier;
 
 /** Label plus a colour swatch; clicking the row opens the picker overlay. */
 public final class ColorRow extends MenuWidget {
-	private static final int SWATCH_WIDTH = 34;
-	private static final int SWATCH_HEIGHT = 16;
+	private static final int SWATCH_WIDTH = 26;
+	private static final int SWATCH_HEIGHT = 12;
 
 	private final String label;
 	private final IntSupplier getter;
@@ -39,12 +39,9 @@ public final class ColorRow extends MenuWidget {
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float deltaSeconds) {
 		Font font = MenuFont.regular();
 		boolean hovered = interactive() && isOver(mouseX, mouseY);
+		float amount = hoverAmount(deltaSeconds, hovered);
 
-		if (hovered) {
-			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_CARD, MenuTheme.SURFACE_HOVER);
-		} else {
-			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_CARD, MenuTheme.SURFACE);
-		}
+		rowSurface(graphics, 0, deltaSeconds);
 
 		int color = getter.getAsInt();
 
@@ -53,23 +50,23 @@ public final class ColorRow extends MenuWidget {
 			hex = String.format("#%06X", color & 0xFFFFFF);
 		}
 
-		boolean showHex = width >= 180;
-		int reserved = SWATCH_WIDTH + (showHex ? 90 : 24);
+		boolean showHex = width >= 190;
+		int reserved = SWATCH_WIDTH + (showHex ? 84 : 22);
 		String shownLabel = Draw.trim(font, label, width - reserved);
 		graphics.drawString(font, shownLabel, x + 10, Draw.textY(font, y, height),
-			hovered ? MenuTheme.TEXT_ON_DARK : interactive() ? MenuTheme.TEXT : MenuTheme.DIM, false);
+			interactive() ? Draw.mix(MenuTheme.TEXT_SOFT, MenuTheme.TEXT, amount) : MenuTheme.DIM, false);
 
 		if (showHex) {
-			graphics.drawString(font, hex, x + width - SWATCH_WIDTH - 18 - font.width(hex),
-				Draw.textY(font, y, height), hovered ? 0xFFD8D3CA : MenuTheme.MUTED, false);
+			graphics.drawString(font, hex, x + width - SWATCH_WIDTH - 16 - font.width(hex),
+				Draw.textY(font, y, height), Draw.mix(MenuTheme.MUTED, MenuTheme.TEXT_SOFT, amount), false);
 		}
 
 		int swatchX = x + width - SWATCH_WIDTH - 10;
 		int swatchY = y + (height - SWATCH_HEIGHT) / 2;
-		// A translucent dark edge keeps white and black swatches visible on the
-		// light row; the window border colour disappears on light surfaces.
-		Draw.outlined(graphics, swatchX, swatchY, SWATCH_WIDTH, SWATCH_HEIGHT, SWATCH_HEIGHT / 2,
-			0xFF000000 | (color & 0xFFFFFF), hovered ? 0xFF5C574F : 0x33000000);
+		// A translucent light edge keeps white and black swatches visible on the
+		// dark row; a theme-coloured border disappears on both.
+		Draw.outlined(graphics, swatchX, swatchY, SWATCH_WIDTH, SWATCH_HEIGHT, 3,
+			0xFF000000 | (color & 0xFFFFFF), Draw.mix(0x40FFFFFF, 0x80FFFFFF, amount));
 	}
 
 	@Override
