@@ -2,9 +2,10 @@
 
 - **Status:** Stage 0 and stage 1 implemented in `feat/white-menu`; later stages
   proposed
-- **Date:** 2026-11-27
+- **Date:** 2026-11-27, revised 2026-11-28
 - **Depends on:** `0001-architecture.md`, `0003-menu-ui.md`
-- **Reference:** `references/nursultan` (decompiled 1.21.11 client)
+- **References:** `references/nursultan` (decompiled 1.21.11 client),
+  `references/func/w1ld-deliverable` (decompiled 1.21.8 client with Yarn names)
 
 ## Why
 
@@ -47,9 +48,12 @@ different player, it is not a visual feature.
 
 ### Stage 0 — Menu shell (done)
 
-- Centred graphite window capped at 640×440 over a lightly blurred world, six
-  tabs on a left rail, one scrollable content column, Reset/Done footer.
-- Own typeface, pill rows, flat controls, no vanilla furniture.
+- Centred graphite window capped at 480×320 over a lightly blurred world, six
+  tabs on a left rail with a sliding indicator, one scrollable content column,
+  Reset/Done footer.
+- Own typeface, flat rows, no cards, one light accent, no vanilla furniture.
+- Anti-aliased corners: inset table for small radii, half-pixel arc sampling for
+  the window and the picker.
 - Acceptance: GUI scale 1–4, windowed and fullscreen, vanilla and Sodium/Iris.
 
 ### Stage 1 — Visual parity (done)
@@ -71,6 +75,35 @@ Excluded on purpose: aim assist, attack aura, chest stealer, scaffold, tracers,
 ESP/block ESP, freecam, reach or movement changes, custom capes, shaders, sky
 customisation, jump/kill effects, item release, shulker preview, projectile
 arrows. The reference implementations of those are documentation only.
+
+### Wild 1.21.8 visual catalogue (survey)
+
+The second reference ships a `modules.tsv` that maps every ClickGUI name to a
+source file, so its `Visuals` category can be classified without guessing. Of
+its 33 entries, these are portable to Aurora because the server cannot observe
+them:
+
+| Reference module | Idea worth taking | Where it lands |
+| --- | --- | --- |
+| `BlockOutline` | Outline colour, thickness and shape of the targeted block | Stage 1 follow-up |
+| `Animations`, `Swing Animation` | View-model swing presets and swing speed | Stage 1 follow-up |
+| `Hands` | Hand FOV, offset and scale beyond the current slider set | Stage 3 |
+| `ItemPhysic` | Dropped-item spin, bob and scale | Stage 3 |
+| `VisibleEating` | Eating/drinking animation visibility | Stage 3 |
+| `AtmoDawnFog`, `WorldTweaks` | Dawn fog and cloud/sky tweaks | Stage 4 |
+| `Hud` | Extra fair HUD modules (ping, FPS, coordinates, potions) | Stage 2 |
+| `JumpCircle`, `ChinaHat` | Purely cosmetic, off by default | Optional |
+
+Excluded: `AncientXray`, `BlockESP`, `ESP`, `GlowESP`, `TargetESP`, `Chams`,
+`NameTags` (see-through / information advantages), `Predictions`, `ProtectInfo`
+(combat or server-state information), `Trails`, `Arrows` (projectile tracking),
+`Stardust`, `MotionBlur` (own shaders, Iris-hostile), `Screens` (needs a server),
+`ColorPlus` and `Menu` (their own UI stack).
+
+Their menu is not a source of code either: it renders through custom
+`RenderPipeline`s and MSDF font atlases, which 1.21.8 GUI render states cannot
+express per quad. Only the interaction model — one flat list, a rail, a sliding
+selection — was taken.
 
 ### Stage 2 — HUD editor
 
