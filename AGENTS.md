@@ -47,6 +47,7 @@ dev.aurora.client.config           AuroraConfig, ConfigManager
 dev.aurora.client.feature          Feature, FeatureManager, FeatureCategory
 dev.aurora.client.hud              HudManager, CrosshairFeature, HUD layers
 dev.aurora.client.camera           CameraService, camera features (M1)
+dev.aurora.client.marker           MarkerProjection, waypoints, TNT fuse
 dev.aurora.client.mixin            client-only mixins
 dev.aurora.client.ui               settings screens
 ```
@@ -146,9 +147,13 @@ root.
 
 ## Current status
 
-M0 foundation, M1 (0.2.0) and M1.5 (0.3.0) are implemented: centred graphite
-window menu, nine crosshair shapes, hit marker, HUD visibility, zoom, no-bob,
-hurt cam, time of day, fullbright, fog, view-model offsets, aspect ratio,
-particle density, streamer mode, five overlay removals and four HUD modules.
-Build is green. Next: manual matrix, tag `v0.3.0`, then M2 (atmosphere). See
-`docs/PROJECT_PLAN.md`.
+M0 foundation, M1 (0.2.0), M1.5 (0.3.0) and the first M2 slice are released as
+`1.0.0`: Telegram-style two-pane window menu with a rail, expandable feature
+cards, a cross-tab search and a uniform menu scale (70–130 %), nine crosshair
+shapes, hit marker, HUD visibility, zoom, no-bob, hurt cam, time of day, clear
+weather, fullbright, fog and dawn fog, sky tint, view-model offsets, aspect
+ratio, particle density, block outline and overlay, cosmetic hat and wings,
+streamer mode, seven overlay removals, five restyled HUD modules, a
+drag-and-snap HUD layout editor, the world markers (waypoint beam plus TNT fuse
+card), HitColor, the target HUD and the aurora band. Build is green.
+Next: the manual test matrix, then the rest of M2. See `docs/PROJECT_PLAN.md`.

@@ -1,10 +1,10 @@
 package dev.aurora.client.hud;
 
-import dev.aurora.client.AuroraClient;
 import dev.aurora.client.config.AuroraConfig;
 import dev.aurora.client.feature.Feature;
 import dev.aurora.client.feature.FeatureCategory;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -14,9 +14,10 @@ import net.minecraft.world.item.ItemStack;
  *
  * <p>The four equipment slots are sampled on the client tick and cached as
  * strings, so the render path is four draw calls and no allocation. Empty slots
- * are skipped rather than shown as blank rows.</p>
+ * are skipped rather than shown as blank rows. The card entrance is shared with
+ * the rest of the HUD through {@link HudStyle}.</p>
  */
-public final class ArmorHudFeature extends Feature {
+public final class ArmorHudFeature extends Feature implements HudModule {
 	public static final String ID = "armor_hud";
 
 	private static final EquipmentSlot[] SLOTS = {
@@ -26,7 +27,10 @@ public final class ArmorHudFeature extends Feature {
 		EquipmentSlot.FEET
 	};
 
+	private static final int STRIPE = 2;
+
 	private final String[] lines = new String[SLOTS.length];
+	private final HudStyle.Animation animation = new HudStyle.Animation();
 
 	private AuroraConfig.HudModules settings;
 	private int count;
@@ -64,15 +68,29 @@ public final class ArmorHudFeature extends Feature {
 	@Override
 	protected void onDisable() {
 		count = 0;
+		animation.reset();
 	}
 
-	public void render(GuiGraphics graphics) {
+	@Override
+	public void renderAt(GuiGraphics graphics, Font font, int x, int y) {
 		if (settings == null || count == 0) {
 			return;
 		}
 
-		Minecraft minecraft = Minecraft.getInstance();
-		int y = AuroraClient.isFeatureEnabled(WatermarkFeature.ID) ? 2 + minecraft.font.lineHeight + 2 : 2;
+		float appear = animation.next(1.0F, HudStyle.APPEAR_RATE);
+		int width = hudWidth(font);
+		int height = hudHeight(font);
+		int drawY = y + Math.round((1.0F - appear) * 3.0F);
+
+		HudStyle.panel(graphics, x, drawY, width, height, HudStyle.fade(HudStyle.PANEL, appear),
+			HudStyle.fade(HudStyle.PANEL_EDGE, appear));
+		graphics.fill(x + HudStyle.PAD_X, drawY + HudStyle.PAD_Y,
+			x + HudStyle.PAD_X + STRIPE, drawY + height - HudStyle.PAD_Y,
+			HudStyle.fade(HudStyle.ACCENT, appear));
+
+		int lineY = drawY + HudStyle.PAD_Y;
+		int textX = x + HudStyle.PAD_X + STRIPE + 3;
+		int color = HudStyle.fade(settings.armorColor, appear);
 
 		for (int index = 0; index < count; index++) {
 			String line = lines[index];
@@ -81,9 +99,34 @@ public final class ArmorHudFeature extends Feature {
 				continue;
 			}
 
-			graphics.drawString(minecraft.font, line, 2, y, settings.armorColor, true);
-			y += minecraft.font.lineHeight + 1;
+			graphics.drawString(font, line, textX, lineY, color, true);
+			lineY += font.lineHeight + 1;
 		}
+	}
+
+	@Override
+	public AuroraConfig.HudPlacement placement() {
+		return settings == null ? null : settings.layout.armor;
+	}
+
+	@Override
+	public int hudWidth(Font font) {
+		int widest = 0;
+
+		for (int index = 0; index < count; index++) {
+			String line = lines[index];
+
+			if (line != null) {
+				widest = Math.max(widest, font.width(line));
+			}
+		}
+
+		return widest == 0 ? 0 : widest + HudStyle.PAD_X * 2 + STRIPE + 3;
+	}
+
+	@Override
+	public int hudHeight(Font font) {
+		return count == 0 ? 0 : count * (font.lineHeight + 1) - 1 + HudStyle.PAD_Y * 2;
 	}
 
 	private String durability(ItemStack stack, String name) {

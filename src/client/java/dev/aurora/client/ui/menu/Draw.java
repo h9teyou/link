@@ -3,6 +3,9 @@ package dev.aurora.client.ui.menu;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Small drawing toolkit for the Aurora menu.
  *
@@ -34,6 +37,15 @@ public final class Draw {
 
 	/** {@code INSETS[r][row]} is the horizontal inset of corner row {@code row}. */
 	private static final int[][] INSETS = buildInsets();
+
+	/**
+	 * Nested scissor rectangles, four ints per level. A fixed array keeps the
+	 * card reveal from allocating an int[] every frame; the menu never nests
+	 * deeper than the content viewport plus one card body.
+	 */
+	private static final int SCISSOR_LEVELS = 64;
+	private static final int[] SCISSORS = new int[SCISSOR_LEVELS * 4];
+	private static int scissorDepth;
 
 	private Draw() {
 	}
@@ -324,6 +336,173 @@ public final class Draw {
 		if (width > 0) {
 			graphics.fill(x, y, x + width, y + 1, color);
 		}
+	}
+
+	/** Smoothstep, for expansion and entrance curves that start and end at rest. */
+	public static float smoothstep(float value) {
+		float t = clamp01(value);
+		return t * t * (3.0F - 2.0F * t);
+	}
+
+	public static float clamp01(float value) {
+		return Math.max(0.0F, Math.min(1.0F, value));
+	}
+
+	/**
+	 * Clears the nested scissor stack. Call once at the start of every frame so
+	 * a screen that closed mid-render cannot leave a clip behind. Only clips
+	 * that this class enabled are popped: {@link GuiGraphics#disableScissor()}
+	 * throws when the stack is already empty, and vanilla may own a clip.
+	 */
+	public static void resetScissor(GuiGraphics graphics) {
+		while (scissorDepth > 0) {
+			scissorDepth--;
+			graphics.disableScissor();
+		}
+	}
+
+	/**
+	 * Pushes a clip intersected with the current one. The rectangle is in GUI
+	 * coordinates, matching {@link GuiGraphics#enableScissor}. Returns false when
+	 * the depth cap is reached; the caller must then skip its matching
+	 * {@link #popScissor} so the two stacks stay balanced.
+	 */
+	public static boolean pushScissor(GuiGraphics graphics, int x1, int y1, int x2, int y2) {
+		if (x2 < x1) {
+			x2 = x1;
+		}
+
+		if (y2 < y1) {
+			y2 = y1;
+		}
+
+		if (scissorDepth > 0) {
+			int parent = (scissorDepth - 1) * 4;
+			x1 = Math.max(x1, SCISSORS[parent]);
+			y1 = Math.max(y1, SCISSORS[parent + 1]);
+			x2 = Math.min(x2, SCISSORS[parent + 2]);
+			y2 = Math.min(y2, SCISSORS[parent + 3]);
+		}
+
+		if (x2 < x1 || y2 < y1) {
+			x2 = x1;
+			y2 = y1;
+		}
+
+		if (scissorDepth >= SCISSOR_LEVELS) {
+			// Fail soft: keep the current clip rather than corrupting the stack.
+			return false;
+		}
+
+		int slot = scissorDepth * 4;
+		SCISSORS[slot] = x1;
+		SCISSORS[slot + 1] = y1;
+		SCISSORS[slot + 2] = x2;
+		SCISSORS[slot + 3] = y2;
+		scissorDepth++;
+		graphics.enableScissor(x1, y1, x2, y2);
+		return true;
+	}
+
+	/**
+	 * Pops one clip. {@link GuiGraphics#disableScissor()} restores the parent
+	 * clip from its own stack, so this class never re-enables a rectangle here.
+	 */
+	public static void popScissor(GuiGraphics graphics) {
+		if (scissorDepth == 0) {
+			return;
+		}
+
+		scissorDepth--;
+		graphics.disableScissor();
+	}
+
+	/**
+	 * A filled chevron drawn as a triangle, rotated around its centre. Zero
+	 * degrees points right, 90 degrees points down; the card animates between
+	 * the two instead of swapping glyphs.
+	 */
+	public static void chevron(GuiGraphics graphics, int centerX, int centerY, int size, float degrees, int color) {
+		if (size <= 0) {
+			return;
+		}
+
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(centerX, centerY);
+		graphics.pose().rotate((float) Math.toRadians(degrees));
+		int left = -size / 2;
+
+		for (int row = -size; row <= size; row++) {
+			float taper = 1.0F - Math.abs(row) / (float) size;
+			int width = Math.max(1, Math.round(size * taper));
+			graphics.fill(left, row, left + width, row + 1, color);
+		}
+
+		graphics.pose().popMatrix();
+	}
+
+	/**
+	 * Soft shadow behind the window and the popover: a few expanding rounded
+	 * bands, each lighter than the last. The surfaces draw over the middle, so
+	 * only the fringe is visible.
+	 */
+	public static void shadow(GuiGraphics graphics, int x, int y, int width, int height, int radius, int spread) {
+		for (int step = spread; step >= 1; step--) {
+			int alpha = Math.max(2, 20 - step * 3);
+			roundedRect(graphics, x - step, y - step + 2, width + step * 2, height + step * 2,
+				radius + step, (alpha << 24));
+		}
+	}
+
+	/**
+	 * Greedy word wrap for card descriptions. Called only when the card's
+	 * content width changes; the result is cached by the card.
+	 */
+	public static String[] wrap(Font font, String text, int maxWidth) {
+		if (text == null || text.isEmpty() || maxWidth <= 0) {
+			return new String[0];
+		}
+
+		List<String> lines = new ArrayList<>(3);
+		int start = 0;
+
+		while (start < text.length()) {
+			while (start < text.length() && text.charAt(start) == ' ') {
+				start++;
+			}
+
+			if (start >= text.length()) {
+				break;
+			}
+
+			int end = start;
+			int lastSpace = -1;
+
+			while (end < text.length()) {
+				char character = text.charAt(end);
+
+				if (character == ' ') {
+					lastSpace = end;
+				}
+
+				if (font.width(text.substring(start, end + 1)) > maxWidth) {
+					break;
+				}
+
+				end++;
+			}
+
+			if (end >= text.length()) {
+				lines.add(text.substring(start));
+				break;
+			}
+
+			int cut = lastSpace > start ? lastSpace : Math.max(start + 1, end);
+			lines.add(text.substring(start, cut));
+			start = cut;
+		}
+
+		return lines.toArray(new String[0]);
 	}
 
 	/**

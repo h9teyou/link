@@ -226,14 +226,30 @@ public final class ConfigManager {
 		if (config.visuals == null) {
 			config.visuals = new AuroraConfig.Visuals();
 		}
+		if (config.atmosphere == null) {
+			config.atmosphere = new AuroraConfig.Atmosphere();
+		}
 		if (config.hudModules == null) {
 			config.hudModules = new AuroraConfig.HudModules();
+		}
+		if (config.hudModules.layout == null) {
+			config.hudModules.layout = new AuroraConfig.HudLayout();
+		}
+		if (config.highlighter == null) {
+			config.highlighter = new AuroraConfig.Highlighter();
+		}
+		if (config.hitColor == null) {
+			config.hitColor = new AuroraConfig.HitColor();
+		}
+		if (config.ui == null) {
+			config.ui = new AuroraConfig.Ui();
 		}
 		if (config.features == null) {
 			config.features = new LinkedHashMap<>();
 		}
 
 		config.hud.crosshairScale = clamp(config.hud.crosshairScale, 0.5F, 3.0F);
+		config.hud.vanillaCrosshairScale = clamp(config.hud.vanillaCrosshairScale, 0.5F, 3.0F);
 		config.hud.crosshairGap = clamp(config.hud.crosshairGap, 0, 12);
 		config.hud.crosshairThickness = clamp(config.hud.crosshairThickness, 1, 4);
 		config.hud.crosshairLength = clamp(config.hud.crosshairLength, 1, 16);
@@ -244,6 +260,8 @@ public final class ConfigManager {
 		config.visuals.customTime = clamp(config.visuals.customTime, 0, 23999);
 		config.visuals.gamma = clamp(config.visuals.gamma, 1.0D, 10.0D);
 		config.visuals.fogDensity = clamp(config.visuals.fogDensity, 0.0D, 2.0D);
+		config.visuals.skyTintStrength = clamp(config.visuals.skyTintStrength, 0.0F, 1.0F);
+		config.visuals.blockOverlayOpacity = clamp(config.visuals.blockOverlayOpacity, 0.05F, 1.0F);
 		config.visuals.particleMultiplier = clamp(config.visuals.particleMultiplier, 0.0D, 1.0D);
 		config.visuals.customAspect = clamp(config.visuals.customAspect, 0.5D, 3.0D);
 		config.visuals.rightHandX = clamp(config.visuals.rightHandX, -1.0F, 1.0F);
@@ -254,6 +272,41 @@ public final class ConfigManager {
 		config.visuals.leftHandY = clamp(config.visuals.leftHandY, -1.0F, 1.0F);
 		config.visuals.leftHandZ = clamp(config.visuals.leftHandZ, -1.0F, 1.0F);
 		config.visuals.leftScale = clamp(config.visuals.leftScale, 0.1F, 2.0F);
+		config.visuals.blockOutlineOpacity = clamp(config.visuals.blockOutlineOpacity, 0.05F, 1.0F);
+		config.visuals.blockOutlineThickness = clamp(config.visuals.blockOutlineThickness, 1.0F, 6.0F);
+		config.visuals.swingAmplitude = clamp(config.visuals.swingAmplitude, 0.5F, 2.0F);
+		config.visuals.swingSpeed = clamp(config.visuals.swingSpeed, 0.5F, 2.0F);
+		config.visuals.jumpCircleRadius = clamp(config.visuals.jumpCircleRadius, 0.5F, 2.0F);
+		config.visuals.chinaHatSize = clamp(config.visuals.chinaHatSize, 0.6F, 1.6F);
+		config.visuals.wingsSize = clamp(config.visuals.wingsSize, 0.5F, 2.0F);
+		config.visuals.dawnFogStrength = clamp(config.visuals.dawnFogStrength, 0.0F, 1.0F);
+
+		config.atmosphere.auroraStrength = clamp(config.atmosphere.auroraStrength, 0.0F, 1.0F);
+		config.atmosphere.auroraElevation = clamp(config.atmosphere.auroraElevation, 5, 85);
+		config.atmosphere.auroraLowColor &= 0xFFFFFF;
+		config.atmosphere.auroraHighColor &= 0xFFFFFF;
+
+		config.highlighter.opacity = clamp(config.highlighter.opacity, 0.05F, 1.0F);
+
+		config.hitColor.color &= 0xFFFFFF;
+		config.hitColor.strength = clamp(config.hitColor.strength, 0.0F, 1.0F);
+		config.hudModules.targetColor &= 0xFFFFFF;
+
+		config.ui.menuScale = Float.isFinite(config.ui.menuScale)
+			? clamp(config.ui.menuScale, AuroraConfig.MENU_SCALE_MIN, AuroraConfig.MENU_SCALE_MAX)
+			: AuroraConfig.MENU_SCALE_DEFAULT;
+
+		AuroraConfig.HudLayout layout = config.hudModules.layout;
+		layout.watermark = validatePlacement(layout.watermark, AuroraConfig.HudAnchor.TOP_LEFT, 2, 2);
+		layout.effects = validatePlacement(layout.effects, AuroraConfig.HudAnchor.TOP_RIGHT, 2, 2);
+		layout.armor = validatePlacement(layout.armor, AuroraConfig.HudAnchor.TOP_LEFT, 2, 15);
+		layout.stats = validatePlacement(layout.stats, AuroraConfig.HudAnchor.BOTTOM_RIGHT, 2, 2);
+		layout.keystrokes = validatePlacement(layout.keystrokes, AuroraConfig.HudAnchor.MIDDLE_LEFT, 2, 0);
+		layout.target = validatePlacement(layout.target, AuroraConfig.HudAnchor.TOP_CENTER, 0, 36);
+
+		if (config.hudModules.targetHudPlacement == null) {
+			config.hudModules.targetHudPlacement = AuroraConfig.TargetHudPlacement.ABOVE_HEAD;
+		}
 
 		if (config.hud.crosshairStyle == null) {
 			config.hud.crosshairStyle = AuroraConfig.CrosshairStyle.CROSS;
@@ -264,6 +317,29 @@ public final class ConfigManager {
 		if (config.visuals.aspectRatio == null) {
 			config.visuals.aspectRatio = AuroraConfig.AspectRatioPreset.VANILLA;
 		}
+		if (config.visuals.swingPreset == null) {
+			config.visuals.swingPreset = AuroraConfig.SwingPreset.VANILLA;
+		}
+		if (config.highlighter.style == null) {
+			config.highlighter.style = AuroraConfig.HighlighterStyle.GLOW;
+		}
+
+		config.normalise();
+	}
+
+	private static AuroraConfig.HudPlacement validatePlacement(AuroraConfig.HudPlacement placement,
+			AuroraConfig.HudAnchor anchor, int x, int y) {
+		if (placement == null) {
+			return new AuroraConfig.HudPlacement(anchor, x, y);
+		}
+
+		if (placement.anchor == null) {
+			placement.anchor = anchor;
+		}
+
+		placement.x = clamp(placement.x, -2000, 2000);
+		placement.y = clamp(placement.y, -2000, 2000);
+		return placement;
 	}
 
 	private static float clamp(float value, float minimum, float maximum) {

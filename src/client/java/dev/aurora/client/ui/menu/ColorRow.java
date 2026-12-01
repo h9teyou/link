@@ -27,6 +27,11 @@ public final class ColorRow extends MenuWidget {
 		this.opener = opener;
 	}
 
+	@Override
+	public String searchText() {
+		return label;
+	}
+
 	public int color() {
 		return getter.getAsInt();
 	}

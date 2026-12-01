@@ -38,6 +38,11 @@ public final class SliderRow extends MenuWidget {
 	}
 
 	@Override
+	public String searchText() {
+		return label;
+	}
+
+	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float deltaSeconds) {
 		Font font = MenuFont.regular();
 		boolean hovered = interactive() && isOver(mouseX, mouseY);

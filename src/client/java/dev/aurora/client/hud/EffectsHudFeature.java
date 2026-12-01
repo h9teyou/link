@@ -4,6 +4,7 @@ import dev.aurora.client.config.AuroraConfig;
 import dev.aurora.client.feature.Feature;
 import dev.aurora.client.feature.FeatureCategory;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.effect.MobEffectInstance;
 
@@ -15,14 +16,16 @@ import java.util.Locale;
  * <p>Effect names and times are rebuilt on the client tick, not per frame, so
  * drawing is a fixed-size loop over cached strings. The list is capped; a
  * player with more than sixteen visible effects does not need a full-screen
- * wall of text.</p>
+ * wall of text. The card and the accent stripe come from {@link HudStyle}.</p>
  */
-public final class EffectsHudFeature extends Feature {
+public final class EffectsHudFeature extends Feature implements HudModule {
 	public static final String ID = "effects_hud";
 
 	private static final int MAX_EFFECTS = 16;
+	private static final int STRIPE = 2;
 
 	private final String[] lines = new String[MAX_EFFECTS];
+	private final HudStyle.Animation animation = new HudStyle.Animation();
 
 	private AuroraConfig.HudModules settings;
 	private int count;
@@ -62,15 +65,28 @@ public final class EffectsHudFeature extends Feature {
 	@Override
 	protected void onDisable() {
 		count = 0;
+		animation.reset();
 	}
 
-	public void render(GuiGraphics graphics, int width) {
+	public void renderAt(GuiGraphics graphics, Font font, int x, int y) {
 		if (settings == null || count == 0) {
 			return;
 		}
 
-		Minecraft minecraft = Minecraft.getInstance();
-		int y = 2;
+		float appear = animation.next(1.0F, HudStyle.APPEAR_RATE);
+		int width = hudWidth(font);
+		int height = hudHeight(font);
+		int drawY = y + Math.round((1.0F - appear) * 3.0F);
+
+		HudStyle.panel(graphics, x, drawY, width, height, HudStyle.fade(HudStyle.PANEL, appear),
+			HudStyle.fade(HudStyle.PANEL_EDGE, appear));
+		graphics.fill(x + HudStyle.PAD_X, drawY + HudStyle.PAD_Y,
+			x + HudStyle.PAD_X + STRIPE, drawY + height - HudStyle.PAD_Y,
+			HudStyle.fade(HudStyle.ACCENT, appear));
+
+		int lineY = drawY + HudStyle.PAD_Y;
+		int textX = x + HudStyle.PAD_X + STRIPE + 3;
+		int color = HudStyle.fade(settings.effectsColor, appear);
 
 		for (int index = 0; index < count; index++) {
 			String line = lines[index];
@@ -79,10 +95,34 @@ public final class EffectsHudFeature extends Feature {
 				continue;
 			}
 
-			graphics.drawString(minecraft.font, line, width - 2 - minecraft.font.width(line), y,
-				settings.effectsColor, true);
-			y += minecraft.font.lineHeight + 1;
+			graphics.drawString(font, line, textX, lineY, color, true);
+			lineY += font.lineHeight + 1;
 		}
+	}
+
+	@Override
+	public AuroraConfig.HudPlacement placement() {
+		return settings == null ? null : settings.layout.effects;
+	}
+
+	@Override
+	public int hudWidth(Font font) {
+		int widest = 0;
+
+		for (int index = 0; index < count; index++) {
+			String line = lines[index];
+
+			if (line != null) {
+				widest = Math.max(widest, font.width(line));
+			}
+		}
+
+		return widest == 0 ? 0 : widest + HudStyle.PAD_X * 2 + STRIPE + 3;
+	}
+
+	@Override
+	public int hudHeight(Font font) {
+		return count == 0 ? 0 : count * (font.lineHeight + 1) - 1 + HudStyle.PAD_Y * 2;
 	}
 
 	private static String duration(MobEffectInstance effect) {

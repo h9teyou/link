@@ -1,7 +1,8 @@
 # 0003 — Custom menu and Aurora mark
 
-- **Status:** Implemented in `feat/m1-hud-camera`; redesigned as a compact
-  flat-graphite window in `feat/white-menu`
+- **Status:** Implemented in `feat/m1-hud-camera`; partially superseded by
+  `0007-telegram-menu.md` for window layout, palette, search and motion. The
+  row grammar, config flow and settings-screen contract below still apply.
 - **Date:** 2026-11-26, revised 2026-11-27 and 2026-11-28
 - **Depends on:** `0001-architecture.md` §7.6, `docs/reference/Menu.jpg`
 - **Supersedes:** the YACL screen described in revision 1 of `0001`; the
@@ -35,7 +36,7 @@ avoided: Aurora keeps its own typeface, flat surfaces and no bevels.
 
 ```
  ┌──────────────────────────────────────────────┐
- │  ▮ AURORA                               ESC  │
+ │  ▮ AURORA  │ v0.2.0                   ESC  │
  ├──────────┬───────────────────────────────────┤
  │ Crosshair│  HUD ELEMENT                      │
  │ HUD      │  ─────────────────────────────    │
@@ -48,12 +49,18 @@ avoided: Aurora keeps its own typeface, flat surfaces and no bevels.
  └──────────────────────────────────────────────┘
 ```
 
-- **Window.** `min(480, width - 2·margin) × min(320, height - 2·margin)`,
-  centred. `margin` is `clamp(min(width, height) / 28, 8, 18)`. The cap is what
-  keeps the panel a window instead of a page on a 4K display.
+- **Window.** `clamp(0.62·width, 300, 560) × clamp(0.62·height, 190, 340)`,
+  then capped by `width - 2·margin` and `height - 2·margin`, centred. `margin`
+  is `clamp(min(width, height) / 28, 8, 18)`. The 62 % share keeps the panel the
+  same relative size on the screen the player actually uses (640×360 GUI units
+  give 397×223); the caps stop it from becoming a page on a 4K display and the
+  floor keeps the rows readable at GUI scale 4 on a small window.
 - **Header** is `clamp(panelHeight / 9, 28, 34)` tall: a 14 px Aurora mark,
-  tracked `AURORA`, and `ESC` on the right. A hairline separates it from the
-  content and stops at the rail.
+  tracked `AURORA`, then a hairline divider and the build tag (`v0.2.0`) in the
+  dimmest ink, with `ESC` on the right. The tag is what fills the space between
+  the wordmark and the close hint and names what is actually running; it yields
+  to the hint instead of overlapping it when the window is narrow. A hairline
+  separates the header from the content and stops at the rail.
 - **Tab rail** is `clamp(panelWidth / 5, 72, 104)` wide with six tabs (Crosshair,
   HUD, Camera, Visuals, Interface, About), no background and no per-tab pill. The
   active tab is marked by a 2×14 px indicator bar that slides between tabs.
@@ -64,7 +71,10 @@ avoided: Aurora keeps its own typeface, flat surfaces and no bevels.
   scrollable region; a 2 px scrollbar appears only on overflow and the rows are
   clipped by a scissor.
 - **Footer** is `clamp(panelHeight / 10, 26, 34)` tall with Reset on the left and
-  Done on the right, above a full-width hairline.
+  Done on the right, above a full-width hairline. Done is the only solid fill in
+  the window; Reset is a flat `#12FFFFFF` ghost surface that brightens on hover,
+  so it reads as a control without borrowing the primary's weight or adding the
+  only inner outline in an otherwise borderless layout.
 - Row metrics: rows 20 px, sliders 26 px, choices 22 px, HUD chips 18 px, info
   rows 18 px, subheaders 14 px, buttons 22 px, 2 px gap.
 - Every dimension is recomputed from the GUI-scaled window each frame, so GUI
@@ -74,8 +84,8 @@ avoided: Aurora keeps its own typeface, flat surfaces and no bevels.
 
 `MenuTheme` is the only source of colour. The window is one flat graphite
 surface `#1A1917` at 96 % opacity with a `#26FFFFFF` edge and a single
-`#0FFFFFFF` highlight along the top — a gradient on a 480×320 panel reads as a
-smudge, not as depth. The screen behind it gets a `#50000000` veil, faded in with
+`#0FFFFFFF` highlight along the top — a gradient on a panel this size reads as
+a smudge, not as depth. The screen behind it gets a `#50000000` veil, faded in with
 the window, so the blurred world does not compete with the panel.
 
 There are no raised cards. Rows are transparent, hover adds `#10FFFFFF`, and a
@@ -127,13 +137,21 @@ corner costs a few dozen quads rather than one per pixel row.
 
 ## Motion
 
-- The window fades and slides in over 180 ms with a cubic ease-out; the veil
+- The window fades and slides in over 180 ms with a smootherstep curve; the veil
   fades with it and the content column starts 10 px lower and settles. Rows never
   animate their geometry, only the window does, so a long list does not spend the
-  animation off-screen.
-- Tab switches animate the rail indicator and the per-tab scroll offset, not the
-  row list: the list is already laid out and each tab keeps its own position, so
-  switching back restores where the player was.
+  animation off-screen. Smootherstep is used instead of a cubic ease-out because
+  it has no velocity corner at either end, which is what makes 180 ms feel
+  weighted rather than snappy.
+- A tab change nudges the whole list 10 px in from the side of the rail it came
+  from (`+1` for a tab further down, `-1` for one above) and eases it home at
+  ~18 s⁻¹, so the switch reads as movement instead of a cut. The nudge and the
+  entrance lift share one cursor offset, so they can never fight over the same
+  pixel; hit testing uses the same offset, so a row is clickable where it is
+  drawn.
+- Tab switches keep the rail indicator easing to the new tab at ~22 s⁻¹ and each
+  tab keeps its own scroll offset, so switching back restores where the player
+  was.
 - Scroll eases towards a wheel target at ~24 s⁻¹, so one notch glides instead of
   jumping and a fast flick still lands immediately.
 - Hover is eased per widget at ~20 s⁻¹, so a row lights up instead of switching;
@@ -149,7 +167,7 @@ corner costs a few dozen quads rather than one per pixel row.
 | `Draw` | Anti-aliased rounded rectangles and circles, outlined surfaces, hairlines, rotated bars, eased values, tracked text, trimming |
 | `MenuTheme` | Palette, radii, open duration |
 | `MenuFont` | IBM Plex Sans regular/bold with a vanilla fallback |
-| `MenuWidget` | Base row: stable base position, placed position, fractional box, eased hover |
+| `MenuWidget` | Base row: stable base position, placed position, fractional box, eased hover, searchable label |
 | `ToggleRow` | Flat row with a 28×16 switch; whole row clickable |
 | `ChipToggle` | Compact HUD element chip, two per chip row, filled when on |
 | `SliderRow` | Thin draggable track, snapped values, cached formatted value |
@@ -157,7 +175,8 @@ corner costs a few dozen quads rather than one per pixel row.
 | `ColorRow` + `ColorPickerPopup` | HSV picker overlay with saturation/value square and hue strip |
 | `InfoRow` | Read-only label/value pair, no surface |
 | `SubheaderRow` | Uppercase tracked heading with a trailing hairline |
-| `MenuButton` | Filled primary, hover-only secondary |
+| `ActionRow` | Flat row that opens another screen; the muted "Open ›" affordance appears on hover |
+| `MenuButton` | Filled primary; secondary is a flat ghost surface, never an outline |
 | `Logo` | Aurora monogram with a dark shadow pass |
 | `UiSound` | One click/toggle sound for every widget |
 
@@ -166,6 +185,30 @@ plus scroll state) and `TabBuilder` (a fluent cursor that assigns each row a
 stable base Y and height). No widget allocates per frame. `ColorPickerPopup`
 caches the hex string and only recomputes it when the colour changes;
 `CrosshairRenderer` caches its mask separately (see `0001` §7.4).
+
+## Search
+
+The header carries a field between the build tag and the `ESC` hint: a ring and
+handle, the query or a `Search` placeholder, and a hairline that turns into the
+accent once something is typed. It is hidden, not shrunk, on a window narrower
+than the point where a query would be unreadable, and typing is ignored while it
+is hidden so a stray key cannot filter an invisible list.
+
+Typing filters every tab. Results are grouped by source tab with that tab's label
+as the group header, and the rows themselves are the live widgets from the normal
+tabs, so a result is still a working toggle, slider or colour row. The screen
+keeps a `searchTab` pseudo-tab with a parallel `offsets` array: `layout()` places
+rows from that array while a query is present, which leaves each row's own
+`baseY` untouched, so clearing the filter restores the original column with no
+rebuild and no scroll loss. The pseudo-tab also carries its own scroll state, so
+the scrollbar, the edge fades and the wheel need no special cases.
+
+A keystroke rebuilds the list (never a frame). The rebuild is two passes over the
+rows: count hits per tab, then fill the offset array, so no intermediate
+collection or boxing is allocated. An empty result shows one info row; `Esc`
+drops the filter and a second `Esc` closes the menu; clicking a tab clears it
+too. While the filter is on, the rail and its indicator step back, because the
+content column no longer shows the selected tab.
 
 ## Blur
 
@@ -182,47 +225,11 @@ The blur is applied once per frame by construction: the override replaces the
 vanilla call, and `GuiRenderState` throws if a second blur is requested. The
 window veil and the panel are drawn in the post-blur stratum.
 
-## Motion
-
-- The window fades and slides in over 240 ms with a quintic ease-out; the
-  content column starts 18 px lower and settles. Rows never animate their
-  geometry, only the window does, so a long list does not spend the animation
-  off-screen.
-- Tab switches are instant: the row list is already laid out and the scroll
-  offset is per tab, so switching back restores the previous position.
-- Switch knobs and slider fills ease with the frame delta; hover changes fill and
-  text colour only.
-- All animation uses `System.nanoTime()` deltas clamped to 50 ms, so a lag spike
-  cannot teleport the window.
-
-## Widgets
-
-| Class | Role |
-| --- | --- |
-| `Draw` | Rounded rectangles, outlined surfaces, gradients, circles, rings, rotated bars, tracked text, trimming |
-| `MenuTheme` | Palette, radii, open duration |
-| `MenuFont` | IBM Plex Sans regular/bold with a vanilla fallback |
-| `MenuWidget` | Base row: stable base position, placed position, fractional box |
-| `ToggleRow` | Pill switch, whole row clickable, grey fill when on |
-| `ChipToggle` | Compact HUD element chip, two per chip row, grey fill when on |
-| `SliderRow` | Thin draggable track, snapped values, cached formatted value |
-| `ChoiceRow` | Previous/next selector; stacks under the label in narrow columns |
-| `ColorRow` + `ColorPickerPopup` | HSV picker overlay with saturation/value square and hue strip |
-| `InfoRow` | Read-only label/value pair on the same pill as an interactive row |
-| `SubheaderRow` | Uppercase tracked group heading on the window surface |
-| `MenuButton` | Light primary pill, soft grey secondary pill |
-| `Logo` | Aurora monogram with a dark shadow pass |
-| `UiSound` | One click/toggle sound for every widget |
-
-`AuroraMenuScreen` owns two private helpers: `Tab` (cached label and widget list
-plus scroll state) and `TabBuilder` (a fluent cursor that assigns each row a
-stable base Y and height). No widget allocates per frame. `ColorPickerPopup`
-caches the hex string and only recomputes it when the colour changes;
-`CrosshairRenderer` caches its mask separately (see `0001` §7.4).
-
 ## Input
 
-- `Right Shift` opens the menu; `Escape` closes the picker first, then the menu.
+- `Right Shift` opens the menu; `Escape` closes the picker first, then clears the
+  search, then closes the menu.
+- Typing starts a search; `Backspace` edits it and clicking the field clears it.
 - Clicking a tab switches the content list; the mouse wheel scrolls only while
   the cursor is over the content column.
 - Clicks outside the picker close it. The picker is modal while open.
@@ -297,20 +304,29 @@ stays crisp at GUI scale 4 and adds no asset pipeline.
 | Config replaced by an external edit | `reloadIfChanged()` runs before the menu opens and re-binds features |
 | Picker opened on a row near the edge | The popup is placed beside the row, then clamped into the screen and flipped above it if needed |
 | Feature throws while toggled | `FeatureManager` disables it once and logs once; the menu stays usable |
-| GUI scale 4 / 4K | Everything is in GUI-scaled units; the window is capped at 480×320 |
+| GUI scale 4 / 4K | Everything is in GUI-scaled units; the window is capped at 560×340 |
 | Very low GUI scale | Radii fall back to the integer-inset path, which needs no half-pixel sampling |
+| Search with no hits | One info row replaces the list; `Esc` restores the tab |
+| Search on a narrow window | The field is hidden and typing is ignored, so the list never filters invisibly |
 
 ## Acceptance
 
 - `./gradlew build` is green.
 - Menu opens on `Right Shift`, animates in, and closes on `Escape` / `Done`.
-- The window is centred, capped at 480×320 and never fills the screen; the world
-  behind it is blurred only slightly.
+- The window is centred, targets 62 % of the GUI, is capped at 560×340 and never
+  fills the screen; the world behind it is blurred only slightly.
 - All six tabs render at 480×270, 720×405, 1280×720 and 1920×1080 GUI units
   without clipping a label or a tab.
 - Every setting is reachable in its tab and applies without a restart.
+- Typing in the search finds every labelled row, grouped by tab, and clearing the
+  query restores the tab's scroll and layout.
+- A tab change reflows nothing: the rail stays put, the list alone settles, and the
+  indicator arrives with it.
+- The build tag disappears instead of overlapping `ESC` on a narrow window.
 - Sliders snap to their step, the colour picker edits colours live.
 - Reset restores defaults and re-seeds the feature map.
+- The HUD tab's "HUD editor" row opens the layout editor, and every change it
+  makes is in `config/aurora.json` before the editor closes.
 - RU and EN strings exist for every key, including the six tab labels and every
   subheader.
 - The vanilla font never appears: if it does, the fallback fired and the log

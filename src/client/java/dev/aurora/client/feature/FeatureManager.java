@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Registry and state owner for all features.
@@ -83,13 +84,29 @@ public final class FeatureManager {
 		return Collections.unmodifiableCollection(features.values());
 	}
 
-	/** Re-binds every feature after the config was replaced by a reload. */
+	/**
+	 * Re-binds every feature after the config was replaced by a reload and
+	 * applies the stored on/off states without writing the file back.
+	 *
+	 * <p>The enabled map is the source of truth, so a reload that changes a
+	 * state must reach the feature; doing it through {@link #setEnabled} would
+	 * mark the freshly loaded config dirty and rewrite it immediately.</p>
+	 */
 	public void applyConfig() {
+		AuroraConfig config = configManager.config();
+		failed.clear();
+
 		for (Feature feature : features.values()) {
 			try {
-				feature.applyConfig(configManager.config());
+				feature.applyConfig(config);
 			} catch (Throwable throwable) {
 				Aurora.LOGGER.error("Feature {} could not read the new config", feature.id(), throwable);
+			}
+
+			boolean enabled = config.features.computeIfAbsent(feature.id(), ignored -> feature.defaultEnabled());
+
+			if (feature.isEnabled() != enabled) {
+				guarded(feature, () -> feature.setEnabled(enabled));
 			}
 		}
 	}
@@ -130,6 +147,37 @@ public final class FeatureManager {
 		}
 	}
 
+	/**
+	 * Runs an action at a boundary the manager does not own — a world render
+	 * callback or a HUD layer — with the same isolation as {@link #tick}.
+	 *
+	 * <p>The value overload takes the argument instead of wrapping it in a
+	 * lambda, so the per-frame path allocates nothing.</p>
+	 */
+	public <T> void runGuarded(Feature feature, Consumer<T> action, T value) {
+		if (failed.contains(feature.id())) {
+			return;
+		}
+
+		try {
+			action.accept(value);
+		} catch (Throwable throwable) {
+			fail(feature, throwable);
+		}
+	}
+
+	public void runGuarded(Feature feature, Runnable action) {
+		if (failed.contains(feature.id())) {
+			return;
+		}
+
+		try {
+			action.run();
+		} catch (Throwable throwable) {
+			fail(feature, throwable);
+		}
+	}
+
 	private void guarded(Feature feature, Runnable action) {
 		if (failed.contains(feature.id())) {
 			return;
@@ -138,14 +186,18 @@ public final class FeatureManager {
 		try {
 			action.run();
 		} catch (Throwable throwable) {
-			failed.add(feature.id());
-			Aurora.LOGGER.error("Feature {} failed and is disabled for this session", feature.id(), throwable);
+			fail(feature, throwable);
+		}
+	}
 
-			try {
-				feature.setEnabled(false);
-			} catch (Throwable ignored) {
-				// The feature is already broken; a failing disable must not escape.
-			}
+	private void fail(Feature feature, Throwable throwable) {
+		failed.add(feature.id());
+		Aurora.LOGGER.error("Feature {} failed and is disabled for this session", feature.id(), throwable);
+
+		try {
+			feature.setEnabled(false);
+		} catch (Throwable ignored) {
+			// The feature is already broken; a failing disable must not escape.
 		}
 	}
 

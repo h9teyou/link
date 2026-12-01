@@ -3,18 +3,30 @@
 	"package": "dev.aurora.client.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
+		"AbstractContainerScreenMixin",
+		"ClearWeatherMixin",
 		"DimensionTypeMixin",
 		"EntityRendererMixin",
+		"EquipmentLayerRendererMixin",
 		"FogRendererMixin",
 		"FontAccessor",
 		"GameRendererMixin",
 		"GameRendererProjectionMixin",
 		"GuiMixin",
+		"ItemEntityRendererMixin",
+		"ItemEntityRenderStateMixin",
 		"ItemInHandRendererMixin",
+		"LevelRendererMixin",
 		"LightTextureMixin",
+		"LivingEntityMixin",
+		"LivingEntityRendererMixin",
+		"MouseHandlerMixin",
 		"MultiPlayerGameModeMixin",
+		"OverlayTextureAccess",
 		"ParticleEngineMixin",
-		"ScreenEffectRendererMixin"
+		"ScreenEffectRendererMixin",
+		"SkyRendererMixin",
+		"SkyTintMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

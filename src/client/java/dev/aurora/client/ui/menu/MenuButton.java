@@ -26,14 +26,17 @@ public final class MenuButton extends MenuWidget {
 			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_ROW,
 				Draw.mix(MenuTheme.ACCENT, MenuTheme.ACCENT_HOVER, hover));
 		} else {
+			// A quiet surface rather than an outline: the secondary action is a
+			// control, but it must not compete with the solid primary beside it.
 			Draw.roundedRect(graphics, x, y, width, height, MenuTheme.RADIUS_ROW,
-				Draw.fade(MenuTheme.ROW_HOVER, hover));
+				Draw.mix(MenuTheme.GHOST, MenuTheme.GHOST_HOVER, hover));
 		}
 
 		int color = primary
 			? MenuTheme.TEXT_ON_ACCENT
-			: Draw.mix(MenuTheme.MUTED, MenuTheme.TEXT, hover);
-		graphics.drawString(font, label, x + (width - font.width(label)) / 2, Draw.textY(font, y, height), color,
+			: Draw.mix(MenuTheme.TEXT_SOFT, MenuTheme.TEXT, hover);
+		String shown = Draw.trim(font, label, width - 12);
+		graphics.drawString(font, shown, x + (width - font.width(shown)) / 2, Draw.textY(font, y, height), color,
 			false);
 	}
 

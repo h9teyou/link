@@ -15,6 +15,11 @@ public final class InfoRow extends MenuWidget {
 	}
 
 	@Override
+	public String searchText() {
+		return label;
+	}
+
+	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float deltaSeconds) {
 		Font font = MenuFont.regular();
 		int textY = Draw.textY(font, y, height);
