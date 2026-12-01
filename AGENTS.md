@@ -148,7 +148,7 @@ root.
 ## Current status
 
 M0 foundation, M1 (0.2.0), M1.5 (0.3.0) and the first M2 slice are released as
-`1.0.0`: Telegram-style two-pane window menu with a rail, expandable feature
+`1.0.1`: Telegram-style two-pane window menu with a rail, expandable feature
 cards, a cross-tab search and a uniform menu scale (70–130 %), nine crosshair
 shapes, hit marker, HUD visibility, zoom, no-bob, hurt cam, time of day, clear
 weather, fullbright, fog and dawn fog, sky tint, view-model offsets, aspect

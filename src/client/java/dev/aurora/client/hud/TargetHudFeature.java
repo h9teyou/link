@@ -29,10 +29,12 @@ import java.util.function.Consumer;
  *
  * <p>The tick pass tracks {@code Minecraft#crosshairPickEntity}, so the card
  * only exists while the vanilla pick ray actually hits a player; there is no
- * wall-hack, aim assist or client prediction involved. The world pass projects
- * the target's head for the "above head" placement, and the HUD pass draws a
- * cached card. Name, HP and skin are read on the tick, so the frame path never
- * looks an entity up.</p>
+ * wall-hack, aim assist or client prediction involved. When the crosshair
+ * leaves a living target the last card lingers for one second instead of
+ * blinking out. The world pass projects the target's head for the "above head"
+ * placement, and the HUD pass draws a cached card. Name, HP, skin and text
+ * widths are read on the tick, so the frame path never looks an entity up and
+ * never measures a string.</p>
  */
 public final class TargetHudFeature extends Feature implements HudModule {
 	public static final String ID = FeatureIds.TARGET_HUD;
@@ -44,6 +46,11 @@ public final class TargetHudFeature extends Feature implements HudModule {
 	private static final int BAR_HEIGHT = 3;
 	private static final double HEAD_LIFT = 0.35D;
 	private static final float HEALTH_RATE = 12.0F;
+	/** Keeps the last target card on screen after the crosshair leaves it. */
+	private static final long LINGER_MILLIS = 1000L;
+	/** Name column cap, so an overlong nickname cannot push the HP off the card. */
+	private static final int NAME_MAX = 96;
+	private static final String ELLIPSIS = "…";
 
 	private final Consumer<WorldRenderContext> worldTask = this::renderWorld;
 	private final Matrix4f viewProjection = new Matrix4f();
@@ -54,14 +61,19 @@ public final class TargetHudFeature extends Feature implements HudModule {
 	private AuroraConfig.HudModules settings;
 	private AbstractClientPlayer target;
 	private String name = "";
+	private String nameText = "";
 	private String hpText = "HP 0.0";
+	private int nameWidth;
+	private int hpWidth;
 	private float health;
+	private float cachedHp = Float.NaN;
 	private float maxHealth = 20.0F;
 	private float shownHealth;
 	private float headX;
 	private float headY;
 	private boolean projected;
 	private long lastFrameMillis;
+	private long lastSeenMillis;
 
 	public TargetHudFeature() {
 		super(ID, FeatureCategory.HUD, false);
@@ -89,37 +101,88 @@ public final class TargetHudFeature extends Feature implements HudModule {
 			return;
 		}
 
+		if (client.level == null || client.player == null) {
+			clearState();
+			return;
+		}
+
 		Entity picked = client.crosshairPickEntity;
 
 		if (!(picked instanceof AbstractClientPlayer player) || player == client.player || !player.isAlive()) {
+			if (canLinger()) {
+				return;
+			}
+
 			clearState();
 			return;
 		}
 
 		if (target != player) {
 			target = player;
+			cachedHp = Float.NaN;
 			animation.reset();
 			lastFrameMillis = 0L;
 			shownHealth = 0.0F;
 		}
 
+		lastSeenMillis = Util.getMillis();
 		name = player.getName().getString();
 		health = player.getHealth();
 		maxHealth = Math.max(1.0F, player.getMaxHealth());
-		hpText = String.format(Locale.ROOT, "HP %.1f", health);
+
+		if (health != cachedHp) {
+			hpText = String.format(Locale.ROOT, "HP %.1f", health);
+			cachedHp = health;
+		}
+
+		measure(client.font);
+	}
+
+	/** True while the card is allowed to outlive the crosshair pick. */
+	private boolean canLinger() {
+		return target != null
+			&& lastSeenMillis != 0L
+			&& Util.getMillis() - lastSeenMillis < LINGER_MILLIS
+			&& !target.isRemoved()
+			&& target.isAlive();
+	}
+
+	/** Cuts the name to its column and caches text widths outside the frame path. */
+	private void measure(Font font) {
+		if (font == null) {
+			return;
+		}
+
+		nameText = fit(font, name, NAME_MAX);
+		nameWidth = font.width(nameText);
+		hpWidth = font.width(hpText);
+	}
+
+	private static String fit(Font font, String text, int maxWidth) {
+		if (font.width(text) <= maxWidth) {
+			return text;
+		}
+
+		int room = Math.max(0, maxWidth - font.width(ELLIPSIS));
+		return font.plainSubstrByWidth(text, room) + ELLIPSIS;
 	}
 
 	/** Drops the tracked target and its cached projection. */
 	public void clearState() {
 		target = null;
 		name = "";
+		nameText = "";
 		hpText = "HP 0.0";
+		nameWidth = 0;
+		hpWidth = 0;
 		health = 0.0F;
+		cachedHp = Float.NaN;
 		shownHealth = 0.0F;
 		projected = false;
 		headX = 0.0F;
 		headY = 0.0F;
 		lastFrameMillis = 0L;
+		lastSeenMillis = 0L;
 		animation.reset();
 	}
 
@@ -134,7 +197,7 @@ public final class TargetHudFeature extends Feature implements HudModule {
 			return 0;
 		}
 
-		return PAD * 2 + FACE + GAP + Math.max(font.width(name), font.width(hpText)) + GAP;
+		return PAD * 2 + FACE + GAP + nameWidth + GAP + hpWidth;
 	}
 
 	@Override
@@ -181,9 +244,8 @@ public final class TargetHudFeature extends Feature implements HudModule {
 
 		int textX = faceX + FACE + GAP;
 		int right = drawX + width - PAD;
-		graphics.drawString(font, name, textX, y + 4, HudStyle.fade(HudStyle.INK, appear), true);
-		String hp = hpText;
-		graphics.drawString(font, hp, right - font.width(hp), y + 4, HudStyle.fade(accent, appear), true);
+		graphics.drawString(font, nameText, textX, y + 4, HudStyle.fade(HudStyle.INK, appear), true);
+		graphics.drawString(font, hpText, right - hpWidth, y + 4, HudStyle.fade(accent, appear), true);
 
 		int barX = textX;
 		int barWidth = Math.max(1, right - barX);
