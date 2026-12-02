@@ -2,10 +2,10 @@
 	"schemaVersion": 1,
 	"id": "aurora",
 	"version": "${version}",
-	"name": "Aurora",
+	"name": "Link",
 	"description": "A client-side visual experience layer for Minecraft: HUD, camera and atmosphere.",
 	"authors": [
-		"Aurora contributors"
+		"Link contributors"
 	],
 	"contact": {
 		"homepage": "",

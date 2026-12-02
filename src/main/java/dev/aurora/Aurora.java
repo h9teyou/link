@@ -13,7 +13,8 @@ import org.slf4j.LoggerFactory;
  */
 public final class Aurora {
 	public static final String MOD_ID = "aurora";
-	public static final String MOD_NAME = "Aurora";
+	/** Display name only; the id, package and asset namespace stay {@code aurora}. */
+	public static final String MOD_NAME = "Link";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_NAME);
 
 	private Aurora() {

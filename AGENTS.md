@@ -1,11 +1,11 @@
-# AGENTS.md — working rules for Aurora
+# AGENTS.md — working rules for Link
 
 This file is the shared contract for humans and AI agents. Read it before
 changing code. If a request conflicts with this file, ask before proceeding.
 
 ## Project facts
 
-- **What:** Aurora, a client-side visual mod for Minecraft Java Edition 1.21.8.
+- **What:** Link, a client-side visual mod for Minecraft Java Edition 1.21.8.
 - **Loader:** Fabric. **Side:** client only. **Language:** Java 21.
 - **Mod id:** `aurora`. **Package:** `dev.aurora`. **License:** MIT (provisional).
 - **Mappings:** official Mojang mappings (`loom.officialMojangMappings()`).
@@ -148,7 +148,7 @@ root.
 ## Current status
 
 M0 foundation, M1 (0.2.0), M1.5 (0.3.0) and the first M2 slice are released as
-`1.0.1`: Telegram-style two-pane window menu with a rail, expandable feature
+`1.0.2`: Telegram-style two-pane window menu with a rail, expandable feature
 cards, a cross-tab search and a uniform menu scale (70–130 %), nine crosshair
 shapes, hit marker, HUD visibility, zoom, no-bob, hurt cam, time of day, clear
 weather, fullbright, fog and dawn fog, sky tint, view-model offsets, aspect

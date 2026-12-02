@@ -75,7 +75,7 @@ question and end the turn.
 
 ## Repository rules
 
-- Aurora is a client-only Fabric mod for Minecraft 1.21.8, Java 21.
+- Link is a client-only Fabric mod for Minecraft 1.21.8, Java 21.
 - Design decisions must respect `AGENTS.md`.
 - A review is not a substitute for `./gradlew build` or the manual test matrix.
 - Prefer the smallest design that satisfies the current milestone. Flag scope

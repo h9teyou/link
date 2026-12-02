@@ -46,6 +46,6 @@ jobs:
       - name: upload artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: aurora-${{ matrix.os }}
+          name: link-${{ matrix.os }}
           path: build/libs/
           if-no-files-found: error

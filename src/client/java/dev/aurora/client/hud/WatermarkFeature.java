@@ -10,7 +10,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
- * Small "Aurora" label in the top-left corner.
+ * Small "Link" label in the top-left corner.
  *
  * <p>The label is built once when the config is bound, so the per-frame path is
  * a single string and a single draw call. The card fades and lifts into place
